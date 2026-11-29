@@ -1,0 +1,178 @@
+<template>
+  <div class="page">
+    <div class="header">
+      <text class="back" onclick="back">‹ {{ $t('nav.back') }}</text>
+      <text class="title">{{ $t('nav.detail') }}</text>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <text class="statLabel">{{ $t('nav.eta') }}</text>
+        <text class="statValue">{{ etaText }}</text>
+      </div>
+      <div class="stat">
+        <text class="statLabel">{{ $t('nav.remaining') }}</text>
+        <text class="statValue">{{ remainingText }}</text>
+      </div>
+      <div class="stat">
+        <text class="statLabel">{{ $t('nav.speed') }}</text>
+        <text class="statValue">{{ speedText }}</text>
+      </div>
+    </div>
+
+    <div class="sectionTitle" if="{{ steps.length > 0 }}">
+      <text class="sectionText">{{ $t('nav.next') }}</text>
+    </div>
+    <list class="steps" if="{{ steps.length > 0 }}">
+      <list-item type="step" for="step in steps">
+        <div class="step">
+          <image class="stepIcon" src="{{ step.icon }}" />
+          <text class="stepText">{{ step.label }}</text>
+          <text class="stepDist">{{ step.dist }}</text>
+        </div>
+      </list-item>
+    </list>
+    <div class="empty" if="{{ steps.length === 0 }}">
+      <text class="emptyText">{{ $t('nav.noRoute') }}</text>
+    </div>
+  </div>
+</template>
+
+<style>
+  .page {
+    width: 432px;
+    height: 514px;
+    padding: 20px 24px;
+    flex-direction: column;
+    background-color: #05080d;
+  }
+  .header {
+    width: 100%;
+    height: 44px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .back { color: #8fb8ff; font-size: 24px; }
+  .title { color: #ffffff; font-size: 26px; font-weight: bold; }
+
+  .stats {
+    width: 100%;
+    height: 96px;
+    margin-top: 10px;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .stat {
+    width: 118px;
+    height: 90px;
+    border-radius: 18px;
+    background-color: #0d1724;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .statLabel { color: #7f8fa4; font-size: 20px; }
+  .statValue { color: #ffffff; font-size: 28px; font-weight: bold; margin-top: 4px; }
+
+  .sectionTitle {
+    width: 100%;
+    height: 34px;
+    margin-top: 10px;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  .sectionText { color: #7f8fa4; font-size: 22px; }
+
+  .steps { width: 100%; flex: 1; }
+  .step {
+    width: 100%;
+    height: 58px;
+    flex-direction: row;
+    align-items: center;
+    border-bottom: 1px solid #172435;
+  }
+  .stepIcon { width: 34px; height: 34px; margin-right: 10px; }
+  .stepText {
+    color: #d5deea;
+    font-size: 22px;
+    flex: 1;
+    max-lines: 1;
+    text-overflow: ellipsis;
+  }
+  .stepDist { color: #8fb8ff; font-size: 21px; margin-left: 8px; }
+
+  .empty { flex: 1; align-items: center; justify-content: center; }
+  .emptyText { color: #6f8198; font-size: 24px; }
+</style>
+
+<script>
+import storage from "@system.storage"
+import router from "@system.router"
+import { arrowFor, labelKeyFor, distanceText, durationText } from "../../common/protocol.js"
+
+export default {
+  private: {
+    etaText: "--",
+    remainingText: "--",
+    speedText: "--",
+    steps: []
+  },
+
+  onShow() {
+    this.load()
+  },
+
+  load() {
+    try {
+      storage.get({
+        key: "lastNav",
+        success: (data) => {
+          if (!data || !data.value) return
+          try {
+            const msg = JSON.parse(data.value)
+            this.render(msg)
+          } catch (e) {}
+        }
+      })
+    } catch (e) {}
+  },
+
+  render(msg) {
+    if (!msg) return
+    this.etaText = durationText(msg.etaSec, this.$t("nav.min"))
+    this.remainingText = distanceText(
+      msg.remainingMeters !== undefined ? msg.remainingMeters : msg.toGo,
+      this.$t("nav.m"),
+      this.$t("nav.km")
+    )
+    this.speedText = msg.speedKmh !== undefined && msg.speedKmh !== null ? Math.round(msg.speedKmh) + " km/h" : "--"
+
+    const out = []
+    const list = Array.isArray(msg.steps) ? msg.steps.slice(0, 6) : []
+    for (let i = 0; i < list.length; i++) {
+      const s = list[i] || {}
+      const label = this.$t(labelKeyFor(s.kind)) + (s.street ? " · " + s.street : "")
+      out.push({
+        icon: arrowFor(s.kind),
+        label: label,
+        dist: distanceText(s.toGo, this.$t("nav.m"), this.$t("nav.km"))
+      })
+    }
+    if (out.length === 0 && msg.nextKind) {
+      out.push({
+        icon: arrowFor(msg.nextKind),
+        label: this.$t(labelKeyFor(msg.nextKind)) + (msg.nextStreet ? " · " + msg.nextStreet : ""),
+        dist: distanceText(msg.nextToGo, this.$t("nav.m"), this.$t("nav.km"))
+      })
+    }
+    this.steps = out
+  },
+
+  back() {
+    try {
+      router.back()
+    } catch (e) {}
+  }
+}
+</script>

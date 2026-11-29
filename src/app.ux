@@ -1,0 +1,10 @@
+<script>
+export default {
+  onCreate() {
+    console.info("[RoadAssist] companion created")
+  },
+  onDestroy() {
+    console.info("[RoadAssist] companion destroyed")
+  }
+}
+</script>

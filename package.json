@@ -1,0 +1,16 @@
+{
+  "name": "roadassist-companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RoadAssist watch companion (Xiaomi Vela quick app)",
+  "scripts": {
+    "start": "aiot start",
+    "build": "aiot build",
+    "release": "aiot release",
+    "watch": "aiot watch",
+    "stamp": "node scripts/stamp-version.mjs"
+  },
+  "devDependencies": {
+    "aiot-toolkit": "^2.0.5"
+  }
+}

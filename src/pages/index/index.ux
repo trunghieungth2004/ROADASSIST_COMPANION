@@ -1,0 +1,400 @@
+<template>
+  <div class="page" style="background-color: {{ bg }};">
+    <div class="status">
+      <div class="dot {{ connected ? 'on' : 'off' }}"></div>
+      <text class="statusText">{{ connected ? $t('nav.connected') : $t('nav.offline') }}</text>
+      <text class="seq" if="{{ seq > 0 }}">#{{ seq }}</text>
+    </div>
+
+    <div class="compass" if="{{ heading !== null }}">
+      <image class="compassArrow" src="/common/arrows/straight.png" style="transform: rotate({{ heading }}deg);" />
+    </div>
+
+    <div class="card" if="{{ !arrived }}">
+      <image class="arrow" src="{{ arrowSrc }}" />
+      <text class="street">{{ street || $t('nav.waiting') }}</text>
+      <text class="dist" if="{{ !nowMode }}">{{ distText }}</text>
+      <text class="now" if="{{ nowMode }}">{{ $t('nav.now') }}</text>
+      <text class="mode" if="{{ rerouting }}">{{ $t('nav.rerouting') }}</text>
+    </div>
+
+    <div class="card" if="{{ arrived }}">
+      <image class="arrow" src="/common/arrows/arrive.png" />
+      <text class="street">{{ $t('nav.arrived') }}</text>
+    </div>
+
+    <div class="next" if="{{ nextKind && !arrived }}">
+      <text class="nextLabel">{{ $t('nav.then') }}</text>
+      <image class="nextIcon" src="{{ nextArrowSrc }}" />
+      <text class="nextText">{{ nextStreet || nextLabelText }} · {{ $t('nav.in') }} {{ nextDistText }}</text>
+    </div>
+
+    <div class="hazard" if="{{ hazardText }}">
+      <text class="hazardText">⚠ {{ hazardText }}</text>
+    </div>
+
+    <div class="actions">
+      <div class="btn" onclick="repeat"><text class="btnText">{{ $t('nav.repeat') }}</text></div>
+      <div class="btn" onclick="toggleMute"><text class="btnText">{{ muted ? $t('nav.unmute') : $t('nav.mute') }}</text></div>
+      <div class="btn danger" onclick="endNav"><text class="btnText dangerText">{{ $t('nav.end') }}</text></div>
+    </div>
+
+    <div class="detailBtn" onclick="openDetail">
+      <text class="detailText">{{ $t('nav.detail') }} ›</text>
+    </div>
+  </div>
+</template>
+
+<style>
+  .page {
+    width: 432px;
+    height: 514px;
+    padding: 22px 24px 16px 24px;
+    flex-direction: column;
+    align-items: center;
+  }
+  .status {
+    width: 100%;
+    height: 30px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    margin-right: 10px;
+  }
+  .dot.on { background-color: #2ecc71; }
+  .dot.off { background-color: #e74c3c; }
+  .statusText { color: #9aa7b5; font-size: 22px; }
+  .seq { color: #4b5a6b; font-size: 20px; margin-left: 10px; }
+
+  .compass {
+    position: absolute;
+    top: 18px;
+    right: 26px;
+    width: 38px;
+    height: 38px;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.55;
+  }
+  .compassArrow { width: 34px; height: 34px; }
+
+  .card {
+    width: 100%;
+    height: 300px;
+    margin-top: 12px;
+    border-radius: 28px;
+    background-color: #0d1724;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .arrow { width: 132px; height: 132px; }
+  .street {
+    color: #ffffff;
+    font-size: 32px;
+    font-weight: bold;
+    text-align: center;
+    max-lines: 2;
+    margin-top: 4px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .dist {
+    color: #8fb8ff;
+    font-size: 56px;
+    font-weight: bold;
+    margin-top: 2px;
+  }
+  .now {
+    color: #ffd166;
+    font-size: 62px;
+    font-weight: bold;
+    margin-top: 2px;
+  }
+  .mode {
+    color: #ffb86b;
+    font-size: 24px;
+    margin-top: 4px;
+  }
+
+  .next {
+    width: 100%;
+    height: 44px;
+    margin-top: 10px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+  .nextLabel { color: #7f8fa4; font-size: 22px; margin-right: 8px; }
+  .nextIcon { width: 30px; height: 30px; margin-right: 8px; }
+  .nextText {
+    color: #d5deea;
+    font-size: 23px;
+    max-lines: 1;
+    text-overflow: ellipsis;
+  }
+
+  .hazard {
+    width: 100%;
+    height: 40px;
+    margin-top: 6px;
+    border-radius: 12px;
+    background-color: #3a1d12;
+    align-items: center;
+    justify-content: center;
+  }
+  .hazardText { color: #ffb38a; font-size: 22px; }
+
+  .actions {
+    width: 100%;
+    height: 62px;
+    margin-top: 10px;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  .btn {
+    width: 122px;
+    height: 58px;
+    border-radius: 29px;
+    background-color: #172435;
+    align-items: center;
+    justify-content: center;
+  }
+  .btnText { color: #ffffff; font-size: 24px; }
+  .danger { background-color: #3a1b1b; }
+  .dangerText { color: #ff9d9d; }
+
+  .detailBtn {
+    width: 100%;
+    height: 32px;
+    margin-top: 4px;
+    align-items: center;
+    justify-content: center;
+  }
+  .detailText { color: #6f8198; font-size: 21px; }
+</style>
+
+<script>
+import interconnect from "@system.interconnect"
+import vibrator from "@system.vibrator"
+import sensor from "@system.sensor"
+import storage from "@system.storage"
+import router from "@system.router"
+import { arrowFor, labelKeyFor, parsePayload, distanceText } from "../../common/protocol.js"
+
+export default {
+  private: {
+    connected: false,
+    seq: 0,
+    kind: "straight",
+    street: "",
+    toGo: null,
+    nextKind: "",
+    nextStreet: "",
+    nextToGo: null,
+    etaSec: null,
+    speedKmh: null,
+    rerouting: false,
+    arrived: false,
+    hazardText: "",
+    heading: null,
+    muted: false,
+    arrowSrc: "/common/arrows/straight.png",
+    nextArrowSrc: "/common/arrows/straight.png",
+    nextLabelText: "",
+    distText: "--",
+    nextDistText: "--",
+    nowMode: false,
+    bg: "#05080d",
+    lastToGo: null,
+    conn: null,
+    lastPayload: null
+  },
+
+  onReady() {
+    this.connect()
+    this.startCompass()
+    this.restore()
+  },
+
+  onShow() {
+    this.restore()
+  },
+
+  onDestroy() {
+    try {
+      sensor.unsubscribeCompass()
+    } catch (e) {}
+    if (this.conn) {
+      this.conn.onmessage = null
+      this.conn.onopen = null
+      this.conn.onclose = null
+      this.conn.onerror = null
+    }
+  },
+
+  connect() {
+    try {
+      this.conn = interconnect.instance()
+      this.conn.onopen = () => {
+        this.connected = true
+        console.info("[RoadAssist] interconnect open")
+      }
+      this.conn.onclose = () => {
+        this.connected = false
+        console.info("[RoadAssist] interconnect closed")
+      }
+      this.conn.onerror = (err) => {
+        this.connected = false
+        console.info("[RoadAssist] interconnect error " + JSON.stringify(err))
+      }
+      this.conn.onmessage = (res) => {
+        const msg = parsePayload(res)
+        if (msg) this.apply(msg)
+      }
+      this.conn.getReadyState({
+        success: (data) => {
+          this.connected = data.status === 1
+        },
+        fail: () => {
+          this.connected = false
+        }
+      })
+    } catch (e) {
+      console.info("[RoadAssist] interconnect unavailable " + e)
+    }
+  },
+
+  restore() {
+    try {
+      storage.get({
+        key: "lastNav",
+        success: (data) => {
+          if (!data || !data.value) return
+          try {
+            const msg = JSON.parse(data.value)
+            if (msg) this.apply(msg, true)
+          } catch (e) {}
+        }
+      })
+    } catch (e) {}
+  },
+
+  persist(msg) {
+    try {
+      storage.set({ key: "lastNav", value: JSON.stringify(msg) })
+    } catch (e) {}
+  },
+
+  apply(msg, silent) {
+    if (!msg || typeof msg !== "object") return
+    if (msg.seq !== undefined) this.seq = Number(msg.seq) || 0
+
+    if (msg.type === "hazard") {
+      this.hazardText = this.hazardLabel(msg)
+      if (!silent) this.vibrate("short")
+      return
+    }
+
+    if (msg.type !== "nav") return
+
+    if (msg.kind) this.kind = msg.kind
+    if (msg.street !== undefined) this.street = msg.street || ""
+    if (msg.toGo !== undefined) this.toGo = Number(msg.toGo)
+    if (msg.etaSec !== undefined) this.etaSec = Number(msg.etaSec)
+    if (msg.speedKmh !== undefined) this.speedKmh = Number(msg.speedKmh)
+    if (msg.rerouting !== undefined) this.rerouting = !!msg.rerouting
+    if (msg.arrived !== undefined) this.arrived = !!msg.arrived
+    if (msg.nextKind !== undefined) this.nextKind = msg.nextKind || ""
+    if (msg.nextStreet !== undefined) this.nextStreet = msg.nextStreet || ""
+    if (msg.nextToGo !== undefined) this.nextToGo = Number(msg.nextToGo)
+    if (msg.hazard) this.hazardText = this.hazardLabel(msg)
+    else if (msg.type === "nav") this.hazardText = ""
+
+    this.arrowSrc = arrowFor(this.kind)
+    this.nextArrowSrc = arrowFor(this.nextKind || "straight")
+    this.nextLabelText = this.$t(labelKeyFor(this.nextKind || "straight"))
+    this.distText = distanceText(this.toGo, this.$t("nav.m"), this.$t("nav.km"))
+    this.nextDistText = distanceText(this.nextToGo, this.$t("nav.m"), this.$t("nav.km"))
+    this.nowMode = this.toGo !== null && this.toGo <= 30 && !this.arrived
+    this.bg = this.nowMode ? "#0b2e24" : "#05080d"
+
+    if (!silent) {
+      this.vibrateFor(this.toGo)
+      this.persist(msg)
+    }
+    this.lastPayload = msg
+  },
+
+  hazardLabel(msg) {
+    const d = distanceText(msg.distanceMeters, this.$t("nav.m"), this.$t("nav.km"))
+    const base = msg.hazardType === "width" ? this.$t("nav.widthAhead") : this.$t("nav.hazardAhead")
+    return base + (d === "--" ? "" : " · " + d)
+  },
+
+  vibrateFor(toGo) {
+    if (toGo === null || toGo === undefined) return
+    const prev = this.lastToGo
+    this.lastToGo = toGo
+    if (prev === null || prev === undefined) return
+    if (prev > 200 && toGo <= 200) this.vibrate("short")
+    else if (prev > 50 && toGo <= 50) this.vibrate("long")
+    else if (prev > 10 && toGo <= 10) this.vibrate("long")
+  },
+
+  vibrate(mode) {
+    try {
+      vibrator.vibrate({ mode })
+    } catch (e) {}
+  },
+
+  startCompass() {
+    try {
+      sensor.subscribeCompass({
+        callback: (res) => {
+          if (res && typeof res.direction === "number") {
+            const deg = Math.round((res.direction * 180) / Math.PI)
+            this.heading = deg < 0 ? deg + 360 : deg
+          }
+        },
+        fail: () => {}
+      })
+    } catch (e) {}
+  },
+
+  send(action) {
+    if (!this.conn) return
+    try {
+      this.conn.send({
+        data: { v: 1, type: "cmd", action },
+        success: () => {},
+        fail: (err) => console.info("[RoadAssist] send failed " + JSON.stringify(err))
+      })
+    } catch (e) {}
+  },
+
+  repeat() {
+    this.send("repeat")
+  },
+
+  toggleMute() {
+    this.muted = !this.muted
+    this.send(this.muted ? "mute" : "unmute")
+  },
+
+  endNav() {
+    this.send("end")
+  },
+
+  openDetail() {
+    try {
+      router.push({ uri: "/pages/detail/detail" })
+    } catch (e) {}
+  }
+}
+</script>

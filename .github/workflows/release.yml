@@ -1,0 +1,87 @@
+name: Release
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-rpk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unlock git-crypt
+        env:
+          GIT_CRYPT_KEY: ${{ secrets.GIT_CRYPT_KEY }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git-crypt
+          echo "$GIT_CRYPT_KEY" | base64 -d > /tmp/git-crypt-key
+          git crypt unlock /tmp/git-crypt-key
+          rm /tmp/git-crypt-key
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Check tag matches manifest
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER=$(node -p "require('./src/manifest.json').versionName")
+          test "v$VER" = "$GITHUB_REF_NAME"
+
+      - name: Stamp version
+        run: node scripts/stamp-version.mjs
+
+      - name: Ensure release signing material
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -f sign/release/private.pem ] && [ -f sign/release/certificate.pem ]; then
+            echo "Using git-crypt release PEMs"
+            exit 0
+          fi
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "Missing sign/release PEMs and ANDROID_KEYSTORE_BASE64" >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > /tmp/release.keystore
+          keytool -importkeystore \
+            -srckeystore /tmp/release.keystore -srcstoretype PKCS12 \
+            -srcstorepass "$ANDROID_STORE_PASSWORD" -srcalias "$ANDROID_KEY_ALIAS" \
+            -destkeystore /tmp/release.p12 -deststoretype PKCS12 \
+            -deststorepass "$ANDROID_KEY_PASSWORD" -destkeypass "$ANDROID_KEY_PASSWORD"
+          openssl pkcs12 -in /tmp/release.p12 -nodes -passin pass:"$ANDROID_KEY_PASSWORD" -out /tmp/release.pem
+          mkdir -p sign/release
+          awk '/BEGIN PRIVATE KEY/{f=1} f{print} /END PRIVATE KEY/{f=0}' /tmp/release.pem > sign/release/private.pem
+          awk '/BEGIN CERTIFICATE/{f=1} f{print} /END CERTIFICATE/{f=0}' /tmp/release.pem > sign/release/certificate.pem
+
+      - name: Build release RPK
+        run: npm run release
+
+      - name: Name artifact
+        run: |
+          TAG="${GITHUB_REF_NAME:-manual}"
+          mkdir -p artifacts
+          cp dist/*.rpk "artifacts/roadassist-companion-${TAG}.rpk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roadassist-companion
+          path: artifacts/*.rpk
+
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          name: RoadAssist Companion ${{ github.ref_name }}
+          files: artifacts/*.rpk
+          fail_on_unmatched_files: true
+          make_latest: true

@@ -1,0 +1,3 @@
+sign/debug/** filter=git-crypt diff=git-crypt
+sign/release/** filter=git-crypt diff=git-crypt
+secrets/** filter=git-crypt diff=git-crypt

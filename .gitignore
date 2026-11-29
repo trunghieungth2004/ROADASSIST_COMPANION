@@ -1,0 +1,11 @@
+node_modules/
+dist/
+build/
+.idea/
+.vscode/
+*.log
+.DS_Store
+
+# Signing material is tracked only through git-crypt.
+!sign/
+!sign/**/*.pem
