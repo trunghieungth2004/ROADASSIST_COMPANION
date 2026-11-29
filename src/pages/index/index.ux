@@ -307,10 +307,15 @@ export default {
           try {
             const meta = typeof raw === "string" ? JSON.parse(raw) : raw
             if (!meta || !meta.key || !meta.uri) return
-            if (this.lastPayload && this.lastPayload.snapKey === meta.key) {
-              this.snapKey = meta.key
-              this.snapshotSrc = meta.uri
-            }
+            if (!this.lastPayload || this.lastPayload.snapKey !== meta.key) return
+            file.access({
+              uri: meta.uri,
+              success: () => {
+                this.snapKey = meta.key
+                this.snapshotSrc = meta.uri
+              },
+              fail: () => {}
+            })
           } catch (e) {}
         },
         complete: () => {}
