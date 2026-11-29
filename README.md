@@ -11,14 +11,32 @@ the RoadAssist Android app.
 ## What it does
 
 - Receives live navigation payloads over `system.interconnect`
-- Shows the next maneuver, street, distance, next-next turn, ETA
-- Junction snapshot from the phone's MapLibre viewport behind the turn card
-- Compass-relative heading
-- Hazard and narrow-road banners with one-shot vibration
+- Turn-card-first layout with ETA and clock on the top bar
+- Next maneuver, street, distance, next-next turn, ETA
+- Icon-only control dock (Material Symbols) that stays hidden until revealed
+- Compass-relative heading with a navigation icon
+- Hazard and narrow-road line with a warning icon and one-shot vibration
 - Turn-now vibration thresholds
 - Repeat / mute / end / reroute commands back to the phone
 - Detail page with ETA, remaining distance, speed, reroute and cue sheet
+- Junction snapshot on the detail page, captured from the phone's MapLibre viewport
 - Offline cache of the last payload and junction snapshot
+
+## Controls
+
+The glance screen has no buttons. Tap the top bar (ETA/clock area) to toggle the
+control dock, or press the physical back/crown button if the device delivers it
+as `onBackPress`. The dock auto-hides after five seconds.
+
+- Repeat: replay icon
+- Mute/Unmute: volume icon with a muted-state background
+- End: close icon; the first tap arms confirmation, the second tap ends navigation
+- Details: chevron icon
+
+The Vela 2.0.5 toolkit does not expose `crownrotationchanged`, so physical knob
+rotation is not wired to focus movement. If the device/framework exposes it
+later, the dock is ready for rotate-to-select. The top-bar tap is the guaranteed
+touch fallback (useful for the emulator and Waydroid).
 
 ## Requirements
 
@@ -143,7 +161,9 @@ Junction snapshots are captured on the phone from the live MapLibre map via
 16:9 frame around the projected next maneuver, resizes it to 400x225 and
 compresses it to JPEG before sending a separate `snap` message. The watch
 decodes the base64 payload in pure JS (the native `crypto.atob` truncates at
-NUL bytes) and writes it to `internal://files/junction-<key>.jpg`.
+NUL bytes) and writes it to `internal://files/junction-<key>.jpg`. The main
+screen keeps the snapshot off the glance card; the detail page shows it as a
+compact junction preview.
 
 The package name and signing certificate must match the Android app exactly.
 If the watch app is debug-signed, it only connects to a debug APK; use the

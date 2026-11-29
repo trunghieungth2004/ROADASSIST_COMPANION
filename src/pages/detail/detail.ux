@@ -1,9 +1,13 @@
 <template>
   <div class="page">
     <div class="header">
-      <text class="back" onclick="back">‹ {{ $t('nav.back') }}</text>
+      <div class="iconBtn" onclick="back" aria-label="{{ $t('nav.back') }}">
+        <image class="headerIcon" src="/common/icons/arrow_back.png" />
+      </div>
       <text class="title">{{ $t('nav.detail') }}</text>
-      <div class="headerSpace"></div>
+      <div class="iconBtn reroute" onclick="reroute" aria-label="{{ $t('nav.reroute') }}">
+        <image class="headerIcon" src="/common/icons/alt_route.png" />
+      </div>
     </div>
 
     <div class="stats">
@@ -21,11 +25,7 @@
       </div>
     </div>
 
-    <div class="tools">
-      <div class="actionBtn" onclick="reroute">
-        <text class="actionText">{{ $t('nav.reroute') }}</text>
-      </div>
-    </div>
+    <image class="snap" src="{{ snapshotSrc }}" if="{{ snapshotSrc }}" />
 
     <div class="sectionTitle" if="{{ steps.length > 0 }}">
       <text class="sectionText">{{ $t('nav.next') }}</text>
@@ -47,20 +47,28 @@
   .page {
     width: 432px;
     height: 514px;
-    padding: 20px 46px;
+    padding: 20px 40px;
     flex-direction: column;
     background-color: #05080d;
   }
   .header {
     width: 100%;
-    height: 44px;
+    height: 48px;
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
   }
-  .back { color: #8fb8ff; font-size: 24px; width: 76px; }
+  .iconBtn {
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    background-color: #172435;
+    align-items: center;
+    justify-content: center;
+  }
+  .iconBtn.reroute { background-color: #2a2113; }
+  .headerIcon { width: 26px; height: 26px; }
   .title { color: #ffffff; font-size: 26px; font-weight: bold; flex: 1; text-align: center; }
-  .headerSpace { width: 76px; }
 
   .stats {
     width: 100%;
@@ -81,28 +89,24 @@
   .statLabel { color: #7f8fa4; font-size: 20px; }
   .statValue { color: #ffffff; font-size: 24px; font-weight: bold; margin-top: 4px; }
 
-  .tools { width: 100%; height: 44px; margin-top: 8px; flex-direction: row; justify-content: flex-end; }
-  .actionBtn {
-    height: 40px;
-    padding-left: 18px;
-    padding-right: 18px;
-    border-radius: 20px;
-    background-color: #2a2113;
-    align-items: center;
-    justify-content: center;
+  .snap {
+    width: 100%;
+    height: 90px;
+    margin-top: 8px;
+    border-radius: 14px;
+    object-fit: cover;
   }
-  .actionText { color: #ffb86b; font-size: 21px; }
 
   .sectionTitle {
     width: 100%;
     height: 34px;
-    margin-top: 10px;
+    margin-top: 8px;
     align-items: flex-start;
     justify-content: center;
   }
   .sectionText { color: #7f8fa4; font-size: 22px; }
 
-  .steps { width: 100%; height: 180px; flex-direction: column; }
+  .steps { width: 100%; height: 174px; flex-direction: column; }
   .step {
     width: 100%;
     height: 58px;
@@ -128,6 +132,7 @@
 import storage from "@system.storage"
 import router from "@system.router"
 import interconnect from "@system.interconnect"
+import file from "@system.file"
 import { arrowFor, labelKeyFor, distanceText, durationText, storageValue } from "../../common/protocol.js"
 
 export default {
@@ -135,6 +140,7 @@ export default {
     etaText: "--",
     remainingText: "--",
     speedText: "--",
+    snapshotSrc: "",
     steps: [],
     conn: null
   },
@@ -174,6 +180,30 @@ export default {
           try {
             const msg = typeof raw === "string" ? JSON.parse(raw) : raw
             this.render(msg)
+            this.loadSnap(msg)
+          } catch (e) {}
+        }
+      })
+    } catch (e) {}
+  },
+
+  loadSnap(msg) {
+    try {
+      storage.get({
+        key: "lastSnap",
+        success: (data) => {
+          const raw = storageValue(data)
+          if (!raw) return
+          try {
+            const meta = typeof raw === "string" ? JSON.parse(raw) : raw
+            if (!meta || !meta.uri || !meta.key || !msg || msg.snapKey !== meta.key) return
+            file.access({
+              uri: meta.uri,
+              success: () => {
+                this.snapshotSrc = meta.uri
+              },
+              fail: () => {}
+            })
           } catch (e) {}
         }
       })

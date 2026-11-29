@@ -1,23 +1,24 @@
 <template>
-  <div class="page" style="background-color: {{ bg }};">
-    <div class="status">
-      <div class="dot {{ connected ? 'on' : 'off' }}"></div>
-      <text class="statusText">{{ connected ? $t('nav.connected') : $t('nav.offline') }}</text>
-      <text class="seq" if="{{ seq > 0 }}">#{{ seq }}</text>
+  <div class="page" id="root" style="background-color: {{ bg }};">
+    <div class="topbar" onclick="toggleDock">
+      <text class="etaValue">{{ etaText }}</text>
+      <div class="conn {{ connected ? 'on' : 'off' }}" aria-label="{{ connected ? $t('nav.connected') : $t('nav.offline') }}"></div>
+      <text class="clock">{{ clockText }}</text>
     </div>
 
-    <div class="card" if="{{ !arrived }}">
-      <image class="snapshot" src="{{ snapshotSrc }}" if="{{ snapshotSrc }}" />
+    <div class="card" if="{{ !arrived }}" onclick="openDetail">
       <div class="compass" if="{{ heading !== null }}">
-        <image class="compassArrow" src="/common/arrows/straight.png" style="transform: rotate({{ heading }}deg);" />
+        <image class="compassArrow" src="/common/icons/navigation.png" style="transform: rotate({{ heading }}deg);" />
       </div>
       <image class="arrow" src="{{ arrowSrc }}" />
       <text class="street">{{ street || $t('nav.waiting') }}</text>
       <text class="dist" if="{{ !nowMode }}">{{ distText }}</text>
       <text class="now" if="{{ nowMode }}">{{ $t('nav.now') }}</text>
       <text class="mode" if="{{ rerouting }}">{{ $t('nav.rerouting') }}</text>
-      <text class="hazardText" if="{{ hazardText }}">⚠ {{ hazardText }}</text>
-      <text class="cardDetail" onclick="openDetail">{{ $t('nav.detail') }} ›</text>
+      <div class="hazard" if="{{ hazardText }}">
+        <image class="hazardIcon" src="/common/icons/warning.png" />
+        <text class="hazardText">{{ hazardText }}</text>
+      </div>
     </div>
 
     <div class="card" if="{{ arrived }}">
@@ -25,18 +26,26 @@
       <text class="street">{{ $t('nav.arrived') }}</text>
     </div>
 
-    <div class="next" if="{{ nextKind && !arrived }}">
+    <div class="next" if="{{ nextKind && !arrived && !dockVisible }}">
       <text class="nextLabel">{{ $t('nav.then') }}</text>
       <image class="nextIcon" src="{{ nextArrowSrc }}" />
       <text class="nextText">{{ nextStreet || nextLabelText }} · {{ $t('nav.in') }} {{ nextDistText }}</text>
     </div>
 
-    <div class="actions">
-      <div class="btn" onclick="repeat"><text class="btnText">{{ $t('nav.repeat') }}</text></div>
-      <div class="btn" onclick="toggleMute"><text class="btnText">{{ muted ? $t('nav.unmute') : $t('nav.mute') }}</text></div>
-      <div class="btn danger" onclick="endNav"><text class="btnText dangerText">{{ $t('nav.end') }}</text></div>
+    <div class="dock" if="{{ dockVisible }}">
+      <div focusable="false" class="dockBtn" onclick="actRepeat" aria-label="{{ $t('nav.repeat') }}">
+        <image class="dockIcon" src="/common/icons/replay.png" />
+      </div>
+      <div focusable="false" class="dockBtn {{ muted ? 'dockBtnMuted' : '' }}" onclick="actMute" aria-label="{{ muted ? $t('nav.unmute') : $t('nav.mute') }}">
+        <image class="dockIcon" src="{{ muteIcon }}" />
+      </div>
+      <div focusable="false" class="dockBtn {{ endArmed ? 'dockBtnArmed' : 'dockBtnEnd' }}" onclick="actEnd" aria-label="{{ $t('nav.end') }}">
+        <image class="dockIcon" src="{{ endIcon }}" />
+      </div>
+      <div focusable="false" class="dockBtn" onclick="openDetail" aria-label="{{ $t('nav.detail') }}">
+        <image class="dockIcon" src="/common/icons/chevron_right.png" />
+      </div>
     </div>
-
   </div>
 </template>
 
@@ -44,43 +53,26 @@
   .page {
     width: 432px;
     height: 514px;
-    padding: 20px 24px 14px 24px;
+    padding: 12px 24px 14px 24px;
     flex-direction: column;
     align-items: center;
   }
-  .status {
+  .topbar {
     width: 100%;
-    height: 30px;
+    height: 44px;
     flex-direction: row;
     align-items: center;
     justify-content: flex-start;
   }
-  .dot {
-    width: 12px;
-    height: 12px;
-    border-radius: 6px;
-    margin-right: 10px;
-  }
-  .dot.on { background-color: #2ecc71; }
-  .dot.off { background-color: #e74c3c; }
-  .statusText { color: #9aa7b5; font-size: 22px; }
-  .seq { color: #4b5a6b; font-size: 20px; margin-left: 10px; }
-
-  .compass {
-    position: absolute;
-    top: 10px;
-    right: 14px;
-    width: 38px;
-    height: 38px;
-    align-items: center;
-    justify-content: center;
-    opacity: 0.55;
-  }
-  .compassArrow { width: 34px; height: 34px; }
+  .etaValue { color: #ffffff; font-size: 27px; font-weight: bold; margin-right: 12px; }
+  .clock { color: #9aa7b5; font-size: 25px; font-weight: bold; }
+  .conn { width: 10px; height: 10px; border-radius: 5px; margin-right: 10px; }
+  .conn.on { background-color: #2ecc71; }
+  .conn.off { background-color: #e74c3c; }
 
   .card {
     width: 100%;
-    height: 280px;
+    height: 300px;
     margin-top: 8px;
     border-radius: 28px;
     background-color: #0d1724;
@@ -90,43 +82,58 @@
     position: relative;
     overflow: hidden;
   }
-  .snapshot {
+  .compass {
     position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: 28px;
-    opacity: 0.35;
-    object-fit: cover;
+    top: 12px;
+    right: 16px;
+    width: 34px;
+    height: 34px;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.55;
   }
-  .arrow { width: 124px; height: 124px; }
+  .compassArrow { width: 32px; height: 32px; }
+  .arrow { width: 140px; height: 140px; }
   .street {
     color: #ffffff;
-    font-size: 30px;
+    font-size: 31px;
     font-weight: bold;
     text-align: center;
     max-lines: 2;
     margin-top: 2px;
-    padding-left: 10px;
-    padding-right: 10px;
+    padding-left: 12px;
+    padding-right: 12px;
   }
   .dist {
     color: #8fb8ff;
-    font-size: 52px;
+    font-size: 54px;
     font-weight: bold;
     margin-top: 2px;
   }
   .now {
     color: #ffd166;
-    font-size: 58px;
+    font-size: 60px;
     font-weight: bold;
     margin-top: 2px;
   }
   .mode {
     color: #ffb86b;
-    font-size: 24px;
+    font-size: 23px;
     margin-top: 4px;
+  }
+  .hazard {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .hazardIcon { width: 24px; height: 24px; margin-right: 6px; }
+  .hazardText {
+    color: #ffb38a;
+    font-size: 21px;
+    max-lines: 1;
+    text-overflow: ellipsis;
   }
 
   .next {
@@ -146,34 +153,29 @@
     text-overflow: ellipsis;
   }
 
-  .hazardText { color: #ffb38a; font-size: 21px; margin-top: 4px; max-lines: 1; text-overflow: ellipsis; padding-left: 8px; padding-right: 8px; }
-
-  .actions {
+  .dock {
+    position: absolute;
+    bottom: 10px;
     width: 100%;
-    height: 62px;
-    margin-top: 8px;
+    height: 68px;
     flex-direction: row;
-    justify-content: space-between;
-  }
-  .btn {
-    width: 122px;
-    height: 58px;
-    border-radius: 29px;
-    background-color: #172435;
     align-items: center;
     justify-content: center;
   }
-  .btnText { color: #ffffff; font-size: 24px; }
-  .danger { background-color: #3a1b1b; }
-  .dangerText { color: #ff9d9d; }
-
-  .cardDetail {
-    position: absolute;
-    top: 8px;
-    left: 18px;
-    color: #8fb8ff;
-    font-size: 18px;
+  .dockBtn {
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    background-color: #172435;
+    align-items: center;
+    justify-content: center;
+    margin-left: 8px;
+    margin-right: 8px;
   }
+  .dockBtnEnd { background-color: #3a1b1b; }
+  .dockBtnArmed { background-color: #5a1f1f; border: 2px solid #ff6b6b; }
+  .dockBtnMuted { background-color: #3a2a12; }
+  .dockIcon { width: 32px; height: 32px; }
 </style>
 
 <script>
@@ -183,12 +185,11 @@ import sensor from "@system.sensor"
 import storage from "@system.storage"
 import router from "@system.router"
 import file from "@system.file"
-import { arrowFor, labelKeyFor, parsePayload, distanceText, decodeBase64, snapshotFile, storageValue } from "../../common/protocol.js"
+import { arrowFor, labelKeyFor, parsePayload, distanceText, durationText, decodeBase64, snapshotFile, storageValue } from "../../common/protocol.js"
 
 export default {
   private: {
     connected: false,
-    seq: 0,
     kind: "straight",
     street: "",
     toGo: null,
@@ -203,34 +204,51 @@ export default {
     hazardId: "",
     heading: null,
     muted: false,
+    muteIcon: "/common/icons/volume_off.png",
+    endIcon: "/common/icons/close.png",
     arrowSrc: "/common/arrows/straight.png",
     nextArrowSrc: "/common/arrows/straight.png",
     nextLabelText: "",
     distText: "--",
     nextDistText: "--",
+    etaText: "--",
+    clockText: "--:--",
     nowMode: false,
     bg: "#05080d",
     lastToGo: null,
     conn: null,
     lastPayload: null,
-    snapshotSrc: "",
     snapKey: "",
     navSnapKey: "",
     snapPendingKey: "",
-    lastSnapRequest: 0
+    lastSnapRequest: 0,
+    snapFile: "",
+    dockVisible: false,
+    endArmed: false,
+    dockTimer: null,
+    clockTimer: null
   },
 
   onReady() {
     this.connect()
     this.startCompass()
     this.restore()
+    this.updateClock()
+    this.clockTimer = setInterval(() => this.updateClock(), 15000)
   },
 
   onShow() {
+    this.closeDock()
     this.restore()
   },
 
+  onHide() {
+    this.closeDock()
+  },
+
   onDestroy() {
+    if (this.clockTimer) clearInterval(this.clockTimer)
+    this.closeDock()
     try {
       sensor.unsubscribeCompass()
     } catch (e) {}
@@ -242,21 +260,86 @@ export default {
     }
   },
 
+  onBackPress() {
+    this.toggleDock()
+    return true
+  },
+
+  updateClock() {
+    try {
+      const now = new Date()
+      const hours = now.getHours()
+      const minutes = now.getMinutes()
+      this.clockText = (hours < 10 ? "0" : "") + hours + ":" + (minutes < 10 ? "0" : "") + minutes
+    } catch (e) {}
+  },
+
+  openDock() {
+    this.dockVisible = true
+    this.endArmed = false
+    this.endIcon = "/common/icons/close.png"
+    this.resetDockTimer()
+    this.vibrate("short")
+  },
+
+  closeDock() {
+    this.dockVisible = false
+    this.endArmed = false
+    this.endIcon = "/common/icons/close.png"
+    if (this.dockTimer) {
+      clearTimeout(this.dockTimer)
+      this.dockTimer = null
+    }
+  },
+
+  toggleDock() {
+    if (this.dockVisible) this.closeDock()
+    else this.openDock()
+  },
+
+  resetDockTimer() {
+    if (this.dockTimer) clearTimeout(this.dockTimer)
+    this.dockTimer = setTimeout(() => this.closeDock(), 5000)
+  },
+
+  actRepeat() {
+    this.send("repeat")
+    this.vibrate("short")
+    this.closeDock()
+  },
+
+  actMute() {
+    this.muted = !this.muted
+    this.muteIcon = this.muted ? "/common/icons/volume_up.png" : "/common/icons/volume_off.png"
+    this.send(this.muted ? "mute" : "unmute")
+    this.vibrate("short")
+    this.closeDock()
+  },
+
+  actEnd() {
+    if (!this.endArmed) {
+      this.endArmed = true
+      this.endIcon = "/common/icons/check.png"
+      this.resetDockTimer()
+      this.vibrate("long")
+      return
+    }
+    this.send("end")
+    this.endIcon = "/common/icons/close.png"
+    this.closeDock()
+  },
+
   connect() {
     try {
       this.conn = interconnect.instance()
       this.conn.onopen = () => {
         this.connected = true
-        console.info("[RoadAssist] interconnect open")
-        if (this.navSnapKey && this.navSnapKey !== this.snapKey) this.requestSnap(this.navSnapKey)
       }
       this.conn.onclose = () => {
         this.connected = false
-        console.info("[RoadAssist] interconnect closed")
       }
-      this.conn.onerror = (err) => {
+      this.conn.onerror = () => {
         this.connected = false
-        console.info("[RoadAssist] interconnect error " + JSON.stringify(err))
       }
       this.conn.onmessage = (res) => {
         const msg = parsePayload(res)
@@ -270,9 +353,7 @@ export default {
           this.connected = false
         }
       })
-    } catch (e) {
-      console.info("[RoadAssist] interconnect unavailable " + e)
-    }
+    } catch (e) {}
   },
 
   restore() {
@@ -281,17 +362,17 @@ export default {
         key: "lastNav",
         success: (data) => {
           const raw = storageValue(data)
-          if (raw) {
-            try {
-              const msg = typeof raw === "string" ? JSON.parse(raw) : raw
-              if (msg) this.apply(msg, true)
-            } catch (e) {
-              console.info("[RoadAssist] restore parse " + e)
-            }
+          if (!raw) {
+            this.restoreSnap()
+            return
           }
+          try {
+            const msg = typeof raw === "string" ? JSON.parse(raw) : raw
+            if (msg) this.apply(msg, true)
+          } catch (e) {}
           this.restoreSnap()
         },
-        fail: (data, code) => console.info("[RoadAssist] restore fail " + code + " " + JSON.stringify(data)),
+        fail: () => this.restoreSnap(),
         complete: () => {}
       })
     } catch (e) {}
@@ -312,7 +393,7 @@ export default {
               uri: meta.uri,
               success: () => {
                 this.snapKey = meta.key
-                this.snapshotSrc = meta.uri
+                this.snapFile = meta.uri
               },
               fail: () => {}
             })
@@ -331,7 +412,6 @@ export default {
 
   apply(msg, silent) {
     if (!msg || typeof msg !== "object") return
-    if (msg.seq !== undefined) this.seq = Number(msg.seq) || 0
 
     if (msg.type === "snap") {
       this.handleSnap(msg)
@@ -349,7 +429,7 @@ export default {
     if (msg.kind) this.kind = msg.kind
     if (msg.street !== undefined) this.street = msg.street || ""
     if (msg.toGo !== undefined) this.toGo = Number(msg.toGo)
-    if (msg.etaSec !== undefined) this.etaSec = Number(msg.etaSec)
+    if (msg.etaSec !== undefined) this.etaSec = msg.etaSec === null ? null : Number(msg.etaSec)
     if (msg.speedKmh !== undefined) this.speedKmh = Number(msg.speedKmh)
     if (msg.rerouting !== undefined) this.rerouting = !!msg.rerouting
     if (msg.arrived !== undefined) this.arrived = !!msg.arrived
@@ -373,10 +453,7 @@ export default {
     if (msg.snapKey !== undefined) {
       const snapKey = msg.snapKey ? String(msg.snapKey) : ""
       this.navSnapKey = snapKey
-      if (snapKey !== this.snapKey) {
-        this.snapshotSrc = ""
-        if (snapKey && !silent) this.requestSnap(snapKey)
-      }
+      if (snapKey && snapKey !== this.snapKey && !silent) this.requestSnap(snapKey)
     }
 
     this.arrowSrc = arrowFor(this.kind)
@@ -384,6 +461,7 @@ export default {
     this.nextLabelText = this.$t(labelKeyFor(this.nextKind || "straight"))
     this.distText = distanceText(this.toGo, this.$t("nav.m"), this.$t("nav.km"))
     this.nextDistText = distanceText(this.nextToGo, this.$t("nav.m"), this.$t("nav.km"))
+    this.etaText = durationText(this.etaSec, this.$t("nav.min"))
     this.nowMode = this.toGo !== null && this.toGo <= 30 && !this.arrived
     this.bg = this.nowMode ? "#0b2e24" : "#05080d"
 
@@ -419,10 +497,10 @@ export default {
         uri,
         buffer: bytes,
         success: () => {
-          const previous = this.snapshotSrc
+          const previous = this.snapFile
           this.snapKey = key
           this.snapPendingKey = ""
-          this.snapshotSrc = uri
+          this.snapFile = uri
           try {
             storage.set({ key: "lastSnap", value: JSON.stringify({ key, uri }) })
           } catch (e) {}
@@ -479,25 +557,13 @@ export default {
       this.conn.send({
         data,
         success: () => {},
-        fail: (err) => console.info("[RoadAssist] send failed " + JSON.stringify(err))
+        fail: () => {}
       })
     } catch (e) {}
   },
 
-  repeat() {
-    this.send("repeat")
-  },
-
-  toggleMute() {
-    this.muted = !this.muted
-    this.send(this.muted ? "mute" : "unmute")
-  },
-
-  endNav() {
-    this.send("end")
-  },
-
   openDetail() {
+    this.closeDock()
     try {
       router.push({ uri: "/pages/detail/detail" })
     } catch (e) {}
