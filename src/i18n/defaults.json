@@ -40,6 +40,7 @@
     "widthAhead": "Narrow road ahead",
     "m": "m",
     "km": "km",
-    "min": "min"
+    "min": "min",
+    "reroute": "Reroute"
   }
 }

@@ -6,16 +6,18 @@
       <text class="seq" if="{{ seq > 0 }}">#{{ seq }}</text>
     </div>
 
-    <div class="compass" if="{{ heading !== null }}">
-      <image class="compassArrow" src="/common/arrows/straight.png" style="transform: rotate({{ heading }}deg);" />
-    </div>
-
     <div class="card" if="{{ !arrived }}">
+      <image class="snapshot" src="{{ snapshotSrc }}" if="{{ snapshotSrc }}" />
+      <div class="compass" if="{{ heading !== null }}">
+        <image class="compassArrow" src="/common/arrows/straight.png" style="transform: rotate({{ heading }}deg);" />
+      </div>
       <image class="arrow" src="{{ arrowSrc }}" />
       <text class="street">{{ street || $t('nav.waiting') }}</text>
       <text class="dist" if="{{ !nowMode }}">{{ distText }}</text>
       <text class="now" if="{{ nowMode }}">{{ $t('nav.now') }}</text>
       <text class="mode" if="{{ rerouting }}">{{ $t('nav.rerouting') }}</text>
+      <text class="hazardText" if="{{ hazardText }}">⚠ {{ hazardText }}</text>
+      <text class="cardDetail" onclick="openDetail">{{ $t('nav.detail') }} ›</text>
     </div>
 
     <div class="card" if="{{ arrived }}">
@@ -29,19 +31,12 @@
       <text class="nextText">{{ nextStreet || nextLabelText }} · {{ $t('nav.in') }} {{ nextDistText }}</text>
     </div>
 
-    <div class="hazard" if="{{ hazardText }}">
-      <text class="hazardText">⚠ {{ hazardText }}</text>
-    </div>
-
     <div class="actions">
       <div class="btn" onclick="repeat"><text class="btnText">{{ $t('nav.repeat') }}</text></div>
       <div class="btn" onclick="toggleMute"><text class="btnText">{{ muted ? $t('nav.unmute') : $t('nav.mute') }}</text></div>
       <div class="btn danger" onclick="endNav"><text class="btnText dangerText">{{ $t('nav.end') }}</text></div>
     </div>
 
-    <div class="detailBtn" onclick="openDetail">
-      <text class="detailText">{{ $t('nav.detail') }} ›</text>
-    </div>
   </div>
 </template>
 
@@ -49,7 +44,7 @@
   .page {
     width: 432px;
     height: 514px;
-    padding: 22px 24px 16px 24px;
+    padding: 20px 24px 14px 24px;
     flex-direction: column;
     align-items: center;
   }
@@ -73,8 +68,8 @@
 
   .compass {
     position: absolute;
-    top: 18px;
-    right: 26px;
+    top: 10px;
+    right: 14px;
     width: 38px;
     height: 38px;
     align-items: center;
@@ -85,34 +80,46 @@
 
   .card {
     width: 100%;
-    height: 300px;
-    margin-top: 12px;
+    height: 280px;
+    margin-top: 8px;
     border-radius: 28px;
     background-color: #0d1724;
     align-items: center;
     justify-content: center;
     flex-direction: column;
+    position: relative;
+    overflow: hidden;
   }
-  .arrow { width: 132px; height: 132px; }
+  .snapshot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 28px;
+    opacity: 0.35;
+    object-fit: cover;
+  }
+  .arrow { width: 124px; height: 124px; }
   .street {
     color: #ffffff;
-    font-size: 32px;
+    font-size: 30px;
     font-weight: bold;
     text-align: center;
     max-lines: 2;
-    margin-top: 4px;
+    margin-top: 2px;
     padding-left: 10px;
     padding-right: 10px;
   }
   .dist {
     color: #8fb8ff;
-    font-size: 56px;
+    font-size: 52px;
     font-weight: bold;
     margin-top: 2px;
   }
   .now {
     color: #ffd166;
-    font-size: 62px;
+    font-size: 58px;
     font-weight: bold;
     margin-top: 2px;
   }
@@ -125,7 +132,7 @@
   .next {
     width: 100%;
     height: 44px;
-    margin-top: 10px;
+    margin-top: 6px;
     flex-direction: row;
     align-items: center;
     justify-content: center;
@@ -139,21 +146,12 @@
     text-overflow: ellipsis;
   }
 
-  .hazard {
-    width: 100%;
-    height: 40px;
-    margin-top: 6px;
-    border-radius: 12px;
-    background-color: #3a1d12;
-    align-items: center;
-    justify-content: center;
-  }
-  .hazardText { color: #ffb38a; font-size: 22px; }
+  .hazardText { color: #ffb38a; font-size: 21px; margin-top: 4px; max-lines: 1; text-overflow: ellipsis; padding-left: 8px; padding-right: 8px; }
 
   .actions {
     width: 100%;
     height: 62px;
-    margin-top: 10px;
+    margin-top: 8px;
     flex-direction: row;
     justify-content: space-between;
   }
@@ -169,14 +167,13 @@
   .danger { background-color: #3a1b1b; }
   .dangerText { color: #ff9d9d; }
 
-  .detailBtn {
-    width: 100%;
-    height: 32px;
-    margin-top: 4px;
-    align-items: center;
-    justify-content: center;
+  .cardDetail {
+    position: absolute;
+    top: 8px;
+    left: 18px;
+    color: #8fb8ff;
+    font-size: 18px;
   }
-  .detailText { color: #6f8198; font-size: 21px; }
 </style>
 
 <script>
@@ -185,7 +182,8 @@ import vibrator from "@system.vibrator"
 import sensor from "@system.sensor"
 import storage from "@system.storage"
 import router from "@system.router"
-import { arrowFor, labelKeyFor, parsePayload, distanceText } from "../../common/protocol.js"
+import file from "@system.file"
+import { arrowFor, labelKeyFor, parsePayload, distanceText, decodeBase64, snapshotFile, storageValue } from "../../common/protocol.js"
 
 export default {
   private: {
@@ -202,6 +200,7 @@ export default {
     rerouting: false,
     arrived: false,
     hazardText: "",
+    hazardId: "",
     heading: null,
     muted: false,
     arrowSrc: "/common/arrows/straight.png",
@@ -213,7 +212,12 @@ export default {
     bg: "#05080d",
     lastToGo: null,
     conn: null,
-    lastPayload: null
+    lastPayload: null,
+    snapshotSrc: "",
+    snapKey: "",
+    navSnapKey: "",
+    snapPendingKey: "",
+    lastSnapRequest: 0
   },
 
   onReady() {
@@ -244,6 +248,7 @@ export default {
       this.conn.onopen = () => {
         this.connected = true
         console.info("[RoadAssist] interconnect open")
+        if (this.navSnapKey && this.navSnapKey !== this.snapKey) this.requestSnap(this.navSnapKey)
       }
       this.conn.onclose = () => {
         this.connected = false
@@ -275,12 +280,40 @@ export default {
       storage.get({
         key: "lastNav",
         success: (data) => {
-          if (!data || !data.value) return
+          const raw = storageValue(data)
+          if (raw) {
+            try {
+              const msg = typeof raw === "string" ? JSON.parse(raw) : raw
+              if (msg) this.apply(msg, true)
+            } catch (e) {
+              console.info("[RoadAssist] restore parse " + e)
+            }
+          }
+          this.restoreSnap()
+        },
+        fail: (data, code) => console.info("[RoadAssist] restore fail " + code + " " + JSON.stringify(data)),
+        complete: () => {}
+      })
+    } catch (e) {}
+  },
+
+  restoreSnap() {
+    try {
+      storage.get({
+        key: "lastSnap",
+        success: (data) => {
+          const raw = storageValue(data)
+          if (!raw) return
           try {
-            const msg = JSON.parse(data.value)
-            if (msg) this.apply(msg, true)
+            const meta = typeof raw === "string" ? JSON.parse(raw) : raw
+            if (!meta || !meta.key || !meta.uri) return
+            if (this.lastPayload && this.lastPayload.snapKey === meta.key) {
+              this.snapKey = meta.key
+              this.snapshotSrc = meta.uri
+            }
           } catch (e) {}
-        }
+        },
+        complete: () => {}
       })
     } catch (e) {}
   },
@@ -294,6 +327,11 @@ export default {
   apply(msg, silent) {
     if (!msg || typeof msg !== "object") return
     if (msg.seq !== undefined) this.seq = Number(msg.seq) || 0
+
+    if (msg.type === "snap") {
+      this.handleSnap(msg)
+      return
+    }
 
     if (msg.type === "hazard") {
       this.hazardText = this.hazardLabel(msg)
@@ -313,8 +351,28 @@ export default {
     if (msg.nextKind !== undefined) this.nextKind = msg.nextKind || ""
     if (msg.nextStreet !== undefined) this.nextStreet = msg.nextStreet || ""
     if (msg.nextToGo !== undefined) this.nextToGo = Number(msg.nextToGo)
-    if (msg.hazard) this.hazardText = this.hazardLabel(msg)
-    else if (msg.type === "nav") this.hazardText = ""
+
+    const hazardId = msg.hazardId ? String(msg.hazardId) : ""
+    if (msg.hazard) {
+      this.hazardText = this.hazardLabel(msg)
+      this.hazardId = hazardId
+    } else if (hazardId) {
+      if (this.hazardId !== hazardId && !silent) this.vibrate("short")
+      this.hazardId = hazardId
+      this.hazardText = this.hazardLabel({ hazardType: msg.hazardType, distanceMeters: msg.hazardMeters })
+    } else {
+      this.hazardId = ""
+      this.hazardText = ""
+    }
+
+    if (msg.snapKey !== undefined) {
+      const snapKey = msg.snapKey ? String(msg.snapKey) : ""
+      this.navSnapKey = snapKey
+      if (snapKey !== this.snapKey) {
+        this.snapshotSrc = ""
+        if (snapKey && !silent) this.requestSnap(snapKey)
+      }
+    }
 
     this.arrowSrc = arrowFor(this.kind)
     this.nextArrowSrc = arrowFor(this.nextKind || "straight")
@@ -335,6 +393,47 @@ export default {
     const d = distanceText(msg.distanceMeters, this.$t("nav.m"), this.$t("nav.km"))
     const base = msg.hazardType === "width" ? this.$t("nav.widthAhead") : this.$t("nav.hazardAhead")
     return base + (d === "--" ? "" : " · " + d)
+  },
+
+  requestSnap(key) {
+    const now = Date.now()
+    if (this.snapPendingKey === key || now - this.lastSnapRequest < 4000) return
+    this.snapPendingKey = key
+    this.lastSnapRequest = now
+    this.send("snap", key)
+  },
+
+  handleSnap(msg) {
+    const key = msg.key ? String(msg.key) : ""
+    if (!key || typeof msg.data !== "string" || msg.data.length < 100) return
+    const bytes = decodeBase64(msg.data)
+    if (bytes.length < 100) return
+    const uri = snapshotFile(key)
+    try {
+      file.writeArrayBuffer({
+        uri,
+        buffer: bytes,
+        success: () => {
+          const previous = this.snapshotSrc
+          this.snapKey = key
+          this.snapPendingKey = ""
+          this.snapshotSrc = uri
+          try {
+            storage.set({ key: "lastSnap", value: JSON.stringify({ key, uri }) })
+          } catch (e) {}
+          if (previous && previous !== uri) this.removeFile(previous)
+        },
+        fail: () => {
+          this.snapPendingKey = ""
+        }
+      })
+    } catch (e) {}
+  },
+
+  removeFile(uri) {
+    try {
+      file.delete({ uri, success: () => {}, fail: () => {} })
+    } catch (e) {}
   },
 
   vibrateFor(toGo) {
@@ -367,11 +466,13 @@ export default {
     } catch (e) {}
   },
 
-  send(action) {
+  send(action, key) {
     if (!this.conn) return
+    const data = { v: 1, type: "cmd", action }
+    if (key) data.key = key
     try {
       this.conn.send({
-        data: { v: 1, type: "cmd", action },
+        data,
         success: () => {},
         fail: (err) => console.info("[RoadAssist] send failed " + JSON.stringify(err))
       })

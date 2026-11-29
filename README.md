@@ -12,11 +12,13 @@ the RoadAssist Android app.
 
 - Receives live navigation payloads over `system.interconnect`
 - Shows the next maneuver, street, distance, next-next turn, ETA
+- Junction snapshot from the phone's MapLibre viewport behind the turn card
 - Compass-relative heading
+- Hazard and narrow-road banners with one-shot vibration
 - Turn-now vibration thresholds
-- Repeat / mute / end commands back to the phone
-- Detail page with ETA, remaining distance, speed and upcoming steps
-- Offline cache of the last payload
+- Repeat / mute / end / reroute commands back to the phone
+- Detail page with ETA, remaining distance, speed, reroute and cue sheet
+- Offline cache of the last payload and junction snapshot
 
 ## Requirements
 
@@ -136,6 +138,13 @@ The bridge lives in `_MOBILE/modules/watch-bridge`:
 - Kotlin `WatchBridgeModule`
 - `useWatchBridge` sends real `useNavTracking` data and handles watch commands
 
+Junction snapshots are captured on the phone from the live MapLibre map via
+`MapRef.createStaticMapImage({output: "file"})`. `watchSnapshot.ts` crops a
+16:9 frame around the projected next maneuver, resizes it to 400x225 and
+compresses it to JPEG before sending a separate `snap` message. The watch
+decodes the base64 payload in pure JS (the native `crypto.atob` truncates at
+NUL bytes) and writes it to `internal://files/junction-<key>.jpg`.
+
 The package name and signing certificate must match the Android app exactly.
 If the watch app is debug-signed, it only connects to a debug APK; use the
 release-signed `.rpk` with the CI release APK.
@@ -148,11 +157,25 @@ Phone to watch:
 {"v":1,"type":"nav","seq":42,"kind":"turn-right","street":"Oak Ave",
  "toGo":120,"etaSec":18,"nextKind":"turn-left","nextStreet":"5th St",
  "nextToGo":260,"speedKmh":34,"remainingMeters":900,"rerouting":false,
- "arrived":false,"steps":[{"kind":"turn-right","street":"Oak Ave","toGo":120}]}
+ "arrived":false,"snapKey":"3:turn-right:840",
+ "hazardId":"h:abc123","hazardType":"hazard","hazardMeters":180,
+ "steps":[{"kind":"turn-right","street":"Oak Ave","toGo":120}]}
+```
+
+Junction snapshot (sent once per `snapKey`):
+
+```json
+{"v":1,"type":"snap","key":"3:turn-right:840","width":400,"height":225,
+ "data":"<base64 JPEG>"}
 ```
 
 Watch to phone:
 
 ```json
-{"v":1,"type":"cmd","action":"repeat|mute|unmute|end|reroute"}
+{"v":1,"type":"cmd","action":"repeat|mute|unmute|end|reroute|snap",
+ "key":"3:turn-right:840"}
 ```
+
+The `key` is only required for `snap`. The watch asks for a missing snapshot
+when the phone's `snapKey` changes, and the phone re-sends the cached image on
+reconnect.

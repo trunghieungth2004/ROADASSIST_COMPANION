@@ -74,3 +74,36 @@ export function durationText(seconds, minLabel) {
   if (s < 60) return Math.round(s) + "s"
   return Math.round(s / 60) + " " + minLabel
 }
+
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+export function decodeBase64(input) {
+  if (typeof input !== "string" || input.length === 0) return new Uint8Array(0)
+  let length = input.length
+  while (length > 0 && input.charAt(length - 1) === "=") length--
+  const out = new Uint8Array(Math.floor((length * 3) / 4))
+  let offset = 0
+  for (let i = 0; i < length; i += 4) {
+    const a = BASE64_ALPHABET.indexOf(input.charAt(i))
+    const b = BASE64_ALPHABET.indexOf(input.charAt(i + 1))
+    const c = BASE64_ALPHABET.indexOf(input.charAt(i + 2))
+    const d = BASE64_ALPHABET.indexOf(input.charAt(i + 3))
+    if (a < 0 || b < 0) break
+    if (offset < out.length) out[offset++] = (a << 2) | (b >> 4)
+    if (c >= 0 && offset < out.length) out[offset++] = ((b & 15) << 4) | (c >> 2)
+    if (d >= 0 && offset < out.length) out[offset++] = ((c & 3) << 6) | d
+  }
+  return out
+}
+
+export function snapshotFile(key) {
+  const safe = String(key || "current").replace(/[^a-zA-Z0-9_-]/g, "_")
+  return "internal://files/junction-" + safe + ".jpg"
+}
+
+export function storageValue(data) {
+  if (data && typeof data === "object" && Object.prototype.hasOwnProperty.call(data, "value")) {
+    return data.value
+  }
+  return data
+}

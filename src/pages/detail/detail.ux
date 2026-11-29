@@ -3,6 +3,7 @@
     <div class="header">
       <text class="back" onclick="back">‹ {{ $t('nav.back') }}</text>
       <text class="title">{{ $t('nav.detail') }}</text>
+      <div class="headerSpace"></div>
     </div>
 
     <div class="stats">
@@ -20,18 +21,22 @@
       </div>
     </div>
 
+    <div class="tools">
+      <div class="actionBtn" onclick="reroute">
+        <text class="actionText">{{ $t('nav.reroute') }}</text>
+      </div>
+    </div>
+
     <div class="sectionTitle" if="{{ steps.length > 0 }}">
       <text class="sectionText">{{ $t('nav.next') }}</text>
     </div>
-    <list class="steps" if="{{ steps.length > 0 }}">
-      <list-item type="step" for="step in steps">
-        <div class="step">
-          <image class="stepIcon" src="{{ step.icon }}" />
-          <text class="stepText">{{ step.label }}</text>
-          <text class="stepDist">{{ step.dist }}</text>
-        </div>
-      </list-item>
-    </list>
+    <div class="steps" if="{{ steps.length > 0 }}">
+      <div class="step" for="step in steps">
+        <image class="stepIcon" src="{{ step.icon }}" />
+        <text class="stepText">{{ step.label }}</text>
+        <text class="stepDist">{{ step.dist }}</text>
+      </div>
+    </div>
     <div class="empty" if="{{ steps.length === 0 }}">
       <text class="emptyText">{{ $t('nav.noRoute') }}</text>
     </div>
@@ -42,7 +47,7 @@
   .page {
     width: 432px;
     height: 514px;
-    padding: 20px 24px;
+    padding: 20px 46px;
     flex-direction: column;
     background-color: #05080d;
   }
@@ -53,8 +58,9 @@
     align-items: center;
     justify-content: space-between;
   }
-  .back { color: #8fb8ff; font-size: 24px; }
-  .title { color: #ffffff; font-size: 26px; font-weight: bold; }
+  .back { color: #8fb8ff; font-size: 24px; width: 76px; }
+  .title { color: #ffffff; font-size: 26px; font-weight: bold; flex: 1; text-align: center; }
+  .headerSpace { width: 76px; }
 
   .stats {
     width: 100%;
@@ -64,7 +70,7 @@
     justify-content: space-between;
   }
   .stat {
-    width: 118px;
+    width: 104px;
     height: 90px;
     border-radius: 18px;
     background-color: #0d1724;
@@ -73,7 +79,19 @@
     flex-direction: column;
   }
   .statLabel { color: #7f8fa4; font-size: 20px; }
-  .statValue { color: #ffffff; font-size: 28px; font-weight: bold; margin-top: 4px; }
+  .statValue { color: #ffffff; font-size: 24px; font-weight: bold; margin-top: 4px; }
+
+  .tools { width: 100%; height: 44px; margin-top: 8px; flex-direction: row; justify-content: flex-end; }
+  .actionBtn {
+    height: 40px;
+    padding-left: 18px;
+    padding-right: 18px;
+    border-radius: 20px;
+    background-color: #2a2113;
+    align-items: center;
+    justify-content: center;
+  }
+  .actionText { color: #ffb86b; font-size: 21px; }
 
   .sectionTitle {
     width: 100%;
@@ -84,7 +102,7 @@
   }
   .sectionText { color: #7f8fa4; font-size: 22px; }
 
-  .steps { width: 100%; flex: 1; }
+  .steps { width: 100%; height: 180px; flex-direction: column; }
   .step {
     width: 100%;
     height: 58px;
@@ -109,18 +127,41 @@
 <script>
 import storage from "@system.storage"
 import router from "@system.router"
-import { arrowFor, labelKeyFor, distanceText, durationText } from "../../common/protocol.js"
+import interconnect from "@system.interconnect"
+import { arrowFor, labelKeyFor, distanceText, durationText, storageValue } from "../../common/protocol.js"
 
 export default {
   private: {
     etaText: "--",
     remainingText: "--",
     speedText: "--",
-    steps: []
+    steps: [],
+    conn: null
+  },
+
+  onReady() {
+    this.connect()
   },
 
   onShow() {
     this.load()
+  },
+
+  connect() {
+    try {
+      this.conn = interconnect.instance()
+    } catch (e) {}
+  },
+
+  reroute() {
+    if (!this.conn) return
+    try {
+      this.conn.send({
+        data: { v: 1, type: "cmd", action: "reroute" },
+        success: () => {},
+        fail: () => {}
+      })
+    } catch (e) {}
   },
 
   load() {
@@ -128,9 +169,10 @@ export default {
       storage.get({
         key: "lastNav",
         success: (data) => {
-          if (!data || !data.value) return
+          const raw = storageValue(data)
+          if (!raw) return
           try {
-            const msg = JSON.parse(data.value)
+            const msg = typeof raw === "string" ? JSON.parse(raw) : raw
             this.render(msg)
           } catch (e) {}
         }
@@ -149,7 +191,7 @@ export default {
     this.speedText = msg.speedKmh !== undefined && msg.speedKmh !== null ? Math.round(msg.speedKmh) + " km/h" : "--"
 
     const out = []
-    const list = Array.isArray(msg.steps) ? msg.steps.slice(0, 6) : []
+    const list = Array.isArray(msg.steps) ? msg.steps.slice(0, 3) : []
     for (let i = 0; i < list.length; i++) {
       const s = list[i] || {}
       const label = this.$t(labelKeyFor(s.kind)) + (s.street ? " · " + s.street : "")
