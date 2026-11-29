@@ -18,11 +18,11 @@ jobs:
       - run: npm ci
       - name: Generate throwaway debug certificate
         run: |
+          # sign/debug is git-crypt encrypted; CI only needs a valid PEM pair.
+          rm -rf sign/debug
           mkdir -p sign/debug
-          if [ ! -f sign/debug/private.pem ]; then
-            openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
-              -keyout sign/debug/private.pem \
-              -out sign/debug/certificate.pem \
-              -subj "/CN=RoadAssist Companion CI"
-          fi
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+            -keyout sign/debug/private.pem \
+            -out sign/debug/certificate.pem \
+            -subj "/CN=RoadAssist Companion CI"
       - run: npm run build
