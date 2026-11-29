@@ -194,7 +194,8 @@ export default {
     const list = Array.isArray(msg.steps) ? msg.steps.slice(0, 3) : []
     for (let i = 0; i < list.length; i++) {
       const s = list[i] || {}
-      const label = this.$t(labelKeyFor(s.kind)) + (s.street ? " · " + s.street : "")
+      const kindLabel = this.$t(labelKeyFor(s.kind))
+      const label = s.street && kindLabel.length + s.street.length <= 24 ? kindLabel + " · " + s.street : kindLabel
       out.push({
         icon: arrowFor(s.kind),
         label: label,
@@ -202,9 +203,10 @@ export default {
       })
     }
     if (out.length === 0 && msg.nextKind) {
+      const kindLabel = this.$t(labelKeyFor(msg.nextKind))
       out.push({
         icon: arrowFor(msg.nextKind),
-        label: this.$t(labelKeyFor(msg.nextKind)) + (msg.nextStreet ? " · " + msg.nextStreet : ""),
+        label: msg.nextStreet && kindLabel.length + msg.nextStreet.length <= 24 ? kindLabel + " · " + msg.nextStreet : kindLabel,
         dist: distanceText(msg.nextToGo, this.$t("nav.m"), this.$t("nav.km"))
       })
     }
