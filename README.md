@@ -188,6 +188,13 @@ subsystem. The same diagnostic RPK is built and uploaded by the `_MOBILE`
 release workflow with the release signing certificate. Do not install a
 diagnostic RPK built locally with `sign/debug` over a release-signed watch app.
 
+## Beta channel
+
+Beta and test builds set `COMPANION_CHANNEL=beta` (or `alpha`/`testing`) when
+building. `scripts/build-flags.mjs` then enables the beta-only **DIAG** button
+in the detail screen, which opens the diagnostic page. Stable builds leave the
+button hidden. The workflow sets this automatically from the branch/tag.
+
 ## Debugging
 
 The watch sends small `{type:"log"}` messages over interconnect. The phone

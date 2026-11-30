@@ -468,6 +468,36 @@ export default {
       return
     }
 
+    if (msg.type === "end") {
+      this.kind = "straight"
+      this.street = ""
+      this.toGo = null
+      this.nextKind = ""
+      this.nextStreet = ""
+      this.nextToGo = null
+      this.hazardText = ""
+      this.hazardId = ""
+      this.headingText = ""
+      this.rerouting = false
+      this.arrived = false
+      this.snapKey = ""
+      this.navSnapKey = ""
+      this.snapPendingKey = ""
+      this.lastPayload = null
+      this.nowMode = false
+      this.bg = "#05080d"
+      this.arrowSrc = "/common/arrows/straight.png"
+      this.nextArrowSrc = "/common/arrows/straight.png"
+      this.nextLabelText = ""
+      this.distText = "--"
+      this.nextDistText = "--"
+      this.etaText = "--"
+      try {
+        storage.set({ key: "lastNav", value: "" })
+      } catch (e) {}
+      return
+    }
+
     if (msg.type === "hazard") {
       this.hazardText = this.hazardLabel(msg)
       this.log("hazard", { type: msg.hazardType, meters: msg.distanceMeters })
@@ -489,6 +519,10 @@ export default {
     if (msg.speedKmh !== undefined) this.speedKmh = Number(msg.speedKmh)
     if (msg.rerouting !== undefined) this.rerouting = !!msg.rerouting
     if (msg.arrived !== undefined) this.arrived = !!msg.arrived
+    if (msg.muted !== undefined) {
+      this.muted = !!msg.muted
+      this.muteIcon = this.muted ? "/common/icons/volume_up.png" : "/common/icons/volume_off.png"
+    }
     if (msg.nextKind !== undefined) this.nextKind = msg.nextKind || ""
     if (msg.nextStreet !== undefined) this.nextStreet = msg.nextStreet || ""
     if (msg.nextToGo !== undefined) this.nextToGo = Number(msg.nextToGo)

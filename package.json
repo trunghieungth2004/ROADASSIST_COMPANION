@@ -5,8 +5,10 @@
   "description": "RoadAssist watch companion (Xiaomi Vela quick app)",
   "scripts": {
     "start": "aiot start",
+    "prebuild": "node scripts/build-flags.mjs",
     "build": "aiot build",
-    "build:diag": "node scripts/build-diag-rpk.mjs",
+    "build:diag": "node scripts/build-flags.mjs && node scripts/build-diag-rpk.mjs",
+    "prerelease": "node scripts/build-flags.mjs",
     "release": "aiot release",
     "watch": "aiot watch",
     "stamp": "node scripts/stamp-version.mjs"
