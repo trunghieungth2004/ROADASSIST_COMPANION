@@ -167,6 +167,27 @@ passwords or `sign/release` PEMs. The release signing material stays in the
 The companion's own `Release` workflow remains available for standalone builds
 only if the keystore secrets are added here.
 
+## Diagnostic RPK
+
+`npm run build:diag` rebuilds the same package and signing identity with
+`pages/diag` as the router entry. The diagnostic page uses lazy `require()`
+calls, so opening it does not initialize the compass, interconnect, or storage
+until a test button is tapped.
+
+The page tests, in order:
+
+1. baseline rendering with no native API calls;
+2. the compass arrow transform with a fixed angle, without the sensor;
+3. compass subscription only, with no UI updates for three seconds;
+4. compass subscription plus the live arrow (the normal app behavior);
+5. `interconnect.instance()` and `getReadyState()`;
+6. storage read/write.
+
+If the watch reboots during this build, the last tapped test identifies the
+subsystem. The same diagnostic RPK is built and uploaded by the `_MOBILE`
+release workflow with the release signing certificate. Do not install a
+diagnostic RPK built locally with `sign/debug` over a release-signed watch app.
+
 ## Debugging
 
 The watch sends small `{type:"log"}` messages over interconnect. The phone

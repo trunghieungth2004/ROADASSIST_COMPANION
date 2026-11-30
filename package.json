@@ -6,6 +6,7 @@
   "scripts": {
     "start": "aiot start",
     "build": "aiot build",
+    "build:diag": "node scripts/build-diag-rpk.mjs",
     "release": "aiot release",
     "watch": "aiot watch",
     "stamp": "node scripts/stamp-version.mjs"

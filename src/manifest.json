@@ -40,6 +40,9 @@
       },
       "pages/detail": {
         "component": "detail"
+      },
+      "pages/diag": {
+        "component": "diag"
       }
     }
   },

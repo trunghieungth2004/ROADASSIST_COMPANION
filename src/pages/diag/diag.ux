@@ -1,0 +1,251 @@
+<template>
+  <div class="page">
+    <text class="title">RoadAssist Diag</text>
+    <text class="status">{{ status }}</text>
+
+    <div class="btn" focusable="false" onclick="testBaseline">
+      <text class="btnText">1. Baseline (no native APIs)</text>
+    </div>
+    <div class="btn" focusable="false" onclick="testArrow">
+      <text class="btnText">2. Render arrow 45 deg</text>
+    </div>
+    <div class="btn" focusable="false" onclick="testCompassOnly">
+      <text class="btnText">3. Compass sensor only (3s)</text>
+    </div>
+    <div class="btn" focusable="false" onclick="testCompassArrow">
+      <text class="btnText">4. Compass + arrow (current)</text>
+    </div>
+    <div class="btn" focusable="false" onclick="testInterconnect">
+      <text class="btnText">5. Interconnect instance</text>
+    </div>
+    <div class="btn" focusable="false" onclick="testStorage">
+      <text class="btnText">6. Storage read/write</text>
+    </div>
+    <div class="btn reset" focusable="false" onclick="reset">
+      <text class="btnText">Reset / stop compass</text>
+    </div>
+
+    <text class="meta" if="{{ compassCount > 0 }}">compass callbacks: {{ compassCount }} · {{ lastDirection }}</text>
+
+    <div class="arrowBox" if="{{ showArrow }}">
+      <image class="arrow" src="/common/icons/navigation.png" style="transform: rotate({{ heading }}deg);" />
+    </div>
+  </div>
+</template>
+
+<style>
+  .page {
+    width: 432px;
+    height: 514px;
+    padding: 18px 22px;
+    flex-direction: column;
+    background-color: #05080d;
+  }
+  .title { color: #ffffff; font-size: 26px; font-weight: bold; height: 36px; }
+  .status {
+    color: #9fd0ff;
+    font-size: 19px;
+    height: 44px;
+    max-lines: 2;
+    text-overflow: ellipsis;
+  }
+  .btn {
+    width: 100%;
+    height: 46px;
+    margin-top: 6px;
+    border-radius: 14px;
+    background-color: #172435;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn.reset { background-color: #3a1b1b; }
+  .btnText { color: #ffffff; font-size: 21px; }
+  .meta { color: #8fb8ff; font-size: 18px; height: 24px; margin-top: 6px; }
+  .arrowBox {
+    position: absolute;
+    right: 24px;
+    bottom: 18px;
+    width: 64px;
+    height: 64px;
+    border-radius: 32px;
+    background-color: #101b28;
+    align-items: center;
+    justify-content: center;
+  }
+  .arrow { width: 44px; height: 44px; }
+</style>
+
+<script>
+function degOf(res) {
+  if (!res || typeof res.direction !== "number") return null
+  const deg = Math.round((res.direction * 180) / Math.PI)
+  return deg < 0 ? deg + 360 : deg
+}
+
+export default {
+  private: {
+    status: "Ready. Tap one test at a time.",
+    showArrow: false,
+    heading: 0,
+    compassCount: 0,
+    lastDirection: "--",
+    conn: null,
+    compassTimer: null,
+    compassActive: false
+  },
+
+  onReady() {},
+
+  onDestroy() {
+    this.stopCompass()
+  },
+
+  setStatus(text) {
+    this.status = text
+  },
+
+  testBaseline() {
+    if (this.compassActive) this.stopCompass()
+    this.showArrow = false
+    this.status = "Baseline OK - no native APIs called"
+  },
+
+  testArrow() {
+    if (this.compassActive) this.stopCompass()
+    this.heading = 45
+    this.showArrow = true
+    this.status = "Arrow rendered at 45 deg - no sensor"
+  },
+
+  testCompassOnly() {
+    this.stopCompass()
+    this.showArrow = false
+    this.compassCount = 0
+    this.lastDirection = "--"
+    this.status = "Compass subscribed; UI untouched for 3s"
+    let count = 0
+    let last = "--"
+    try {
+      const sensor = require("@system.sensor")
+      sensor.subscribeCompass({
+        callback: (res) => {
+          count += 1
+          const deg = degOf(res)
+          if (deg !== null) last = deg + " deg"
+        },
+        fail: (data, code) => {
+          this.status = "Compass fail " + code + " " + data
+        }
+      })
+      this.compassActive = true
+      this.compassTimer = setTimeout(() => {
+        this.compassCount = count
+        this.lastDirection = last
+        this.status = "Compass only OK - callbacks " + count
+      }, 3000)
+    } catch (e) {
+      this.status = "Compass exception " + String(e)
+    }
+  },
+
+  testCompassArrow() {
+    this.stopCompass()
+    this.showArrow = true
+    this.compassCount = 0
+    this.lastDirection = "--"
+    this.status = "Compass + arrow (current app behavior)"
+    try {
+      const sensor = require("@system.sensor")
+      sensor.subscribeCompass({
+        callback: (res) => {
+          const deg = degOf(res)
+          if (deg !== null) {
+            this.heading = deg
+            this.compassCount += 1
+          }
+        },
+        fail: (data, code) => {
+          this.status = "Compass fail " + code + " " + data
+        }
+      })
+      this.compassActive = true
+    } catch (e) {
+      this.status = "Compass exception " + String(e)
+    }
+  },
+
+  testInterconnect() {
+    if (this.compassActive) this.stopCompass()
+    this.status = "Interconnect instance..."
+    try {
+      const interconnect = require("@system.interconnect")
+      this.conn = interconnect.instance()
+      this.status = "Interconnect instance OK"
+      if (this.conn && this.conn.getReadyState) {
+        this.conn.getReadyState({
+          success: (data) => {
+            this.status = "Interconnect state " + (data && data.status)
+          },
+          fail: (data, code) => {
+            this.status = "Interconnect fail " + code + " " + data
+          }
+        })
+      }
+    } catch (e) {
+      this.status = "Interconnect exception " + String(e)
+    }
+  },
+
+  testStorage() {
+    if (this.compassActive) this.stopCompass()
+    this.status = "Storage test..."
+    try {
+      const storage = require("@system.storage")
+      storage.set({
+        key: "diagTest",
+        value: "ok",
+        success: () => {
+          storage.get({
+            key: "diagTest",
+            success: (data) => {
+              const value = data && data.value !== undefined ? data.value : data
+              this.status = "Storage OK " + value
+            },
+            fail: (data, code) => {
+              this.status = "Storage get fail " + code
+            }
+          })
+        },
+        fail: (data, code) => {
+          this.status = "Storage set fail " + code
+        }
+      })
+    } catch (e) {
+      this.status = "Storage exception " + String(e)
+    }
+  },
+
+  stopCompass() {
+    if (this.compassTimer) {
+      clearTimeout(this.compassTimer)
+      this.compassTimer = null
+    }
+    if (this.compassActive) {
+      try {
+        const sensor = require("@system.sensor")
+        sensor.unsubscribeCompass()
+      } catch (e) {}
+      this.compassActive = false
+    }
+    this.showArrow = false
+  },
+
+  reset() {
+    this.stopCompass()
+    this.compassCount = 0
+    this.lastDirection = "--"
+    this.heading = 0
+    this.status = "Reset"
+  }
+}
+</script>
