@@ -14,7 +14,7 @@ the RoadAssist Android app.
 - Turn-card-first layout with ETA and clock on the top bar
 - Next maneuver, street, distance, next-next turn, ETA
 - Icon-only control dock (Material Symbols) that stays hidden until revealed
-- Compass-relative heading with a navigation icon
+- Phone-derived heading text (for example, `NW 315°`) with no rotating image
 - Hazard and narrow-road line with a warning icon and one-shot vibration
 - Turn-now vibration thresholds
 - Repeat / mute / end / reroute commands back to the phone

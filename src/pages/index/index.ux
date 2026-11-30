@@ -1,15 +1,23 @@
 <template>
   <div class="page" id="root" style="background-color: {{ bg }};">
     <div class="topbar" onclick="toggleDock">
-      <text class="etaValue">{{ etaText }}</text>
-      <div class="conn {{ connected ? 'on' : 'off' }}" aria-label="{{ connected ? $t('nav.connected') : $t('nav.offline') }}"></div>
-      <text class="clock">{{ clockText }}</text>
+      <div class="topSide left">
+        <div class="pill">
+          <text class="etaValue">{{ etaText }}</text>
+        </div>
+      </div>
+      <div class="topCenter">
+        <div class="pill">
+          <text class="clock">{{ clockText }}</text>
+        </div>
+      </div>
+      <div class="topSide right">
+        <div class="conn {{ connected ? 'on' : 'off' }}" aria-label="{{ connected ? $t('nav.connected') : $t('nav.offline') }}"></div>
+      </div>
     </div>
 
     <div class="card" if="{{ !arrived }}" onclick="openDetail">
-      <div class="compass" if="{{ heading !== null }}">
-        <image class="compassArrow" src="/common/icons/navigation.png" style="transform: rotate({{ heading }}deg);" />
-      </div>
+      <text class="heading" if="{{ headingText }}">{{ headingText }}</text>
       <image class="arrow" src="{{ arrowSrc }}" />
       <text class="street">{{ street || $t('nav.waiting') }}</text>
       <text class="dist" if="{{ !nowMode }}">{{ distText }}</text>
@@ -59,14 +67,27 @@
   }
   .topbar {
     width: 100%;
-    height: 44px;
+    height: 56px;
     flex-direction: row;
     align-items: center;
-    justify-content: flex-start;
   }
-  .etaValue { color: #ffffff; font-size: 27px; font-weight: bold; margin-right: 12px; }
-  .clock { color: #9aa7b5; font-size: 25px; font-weight: bold; }
-  .conn { width: 10px; height: 10px; border-radius: 5px; margin-right: 10px; }
+  .topSide { flex: 1; flex-direction: row; align-items: center; }
+  .topSide.left { justify-content: flex-start; }
+  .topSide.right { justify-content: flex-end; }
+  .topCenter { width: 120px; flex-direction: row; align-items: center; justify-content: center; }
+  .pill {
+    height: 40px;
+    padding-left: 14px;
+    padding-right: 14px;
+    border-radius: 20px;
+    background-color: #0d1724;
+    border: 1px solid #1b2a3d;
+    align-items: center;
+    justify-content: center;
+  }
+  .etaValue { color: #ffffff; font-size: 24px; font-weight: bold; }
+  .clock { color: #9aa7b5; font-size: 22px; font-weight: bold; }
+  .conn { width: 10px; height: 10px; border-radius: 5px; margin-right: 14px; }
   .conn.on { background-color: #2ecc71; }
   .conn.off { background-color: #e74c3c; }
 
@@ -82,17 +103,15 @@
     position: relative;
     overflow: hidden;
   }
-  .compass {
+  .heading {
     position: absolute;
-    top: 12px;
-    right: 16px;
-    width: 34px;
-    height: 34px;
-    align-items: center;
-    justify-content: center;
-    opacity: 0.55;
+    top: 14px;
+    right: 18px;
+    color: #8fb8ff;
+    font-size: 20px;
+    font-weight: bold;
+    opacity: 0.85;
   }
-  .compassArrow { width: 32px; height: 32px; }
   .arrow { width: 140px; height: 140px; }
   .street {
     color: #ffffff;
@@ -181,7 +200,6 @@
 <script>
 import interconnect from "@system.interconnect"
 import vibrator from "@system.vibrator"
-import sensor from "@system.sensor"
 import storage from "@system.storage"
 import router from "@system.router"
 import file from "@system.file"
@@ -204,7 +222,7 @@ export default {
     arrived: false,
     hazardText: "",
     hazardId: "",
-    heading: null,
+    headingText: "",
     muted: false,
     muteIcon: "/common/icons/volume_off.png",
     endIcon: "/common/icons/close.png",
@@ -235,7 +253,6 @@ export default {
 
   onReady() {
     this.connect()
-    this.startCompass()
     this.restore()
     this.updateClock()
     this.clockTimer = setInterval(() => this.updateClock(), 15000)
@@ -254,9 +271,6 @@ export default {
     this.log("destroy")
     if (this.clockTimer) clearInterval(this.clockTimer)
     this.closeDock()
-    try {
-      sensor.unsubscribeCompass()
-    } catch (e) {}
     if (this.conn) {
       this.conn.onmessage = null
       this.conn.onopen = null
@@ -478,6 +492,18 @@ export default {
     if (msg.nextKind !== undefined) this.nextKind = msg.nextKind || ""
     if (msg.nextStreet !== undefined) this.nextStreet = msg.nextStreet || ""
     if (msg.nextToGo !== undefined) this.nextToGo = Number(msg.nextToGo)
+    if (msg.headingDeg !== undefined) {
+      const raw = msg.headingDeg
+      const deg = raw === null ? NaN : Number(raw)
+      if (!isNaN(deg)) {
+        const norm = ((deg % 360) + 360) % 360
+        const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+        const idx = Math.round(norm / 45) % 8
+        this.headingText = dirs[idx] + " " + Math.round(norm) + "°"
+      } else {
+        this.headingText = ""
+      }
+    }
 
     const hazardId = msg.hazardId ? String(msg.hazardId) : ""
     if (msg.hazard) {
@@ -592,20 +618,6 @@ export default {
   vibrate(mode) {
     try {
       vibrator.vibrate({ mode })
-    } catch (e) {}
-  },
-
-  startCompass() {
-    try {
-      sensor.subscribeCompass({
-        callback: (res) => {
-          if (res && typeof res.direction === "number") {
-            const deg = Math.round((res.direction * 180) / Math.PI)
-            this.heading = deg < 0 ? deg + 360 : deg
-          }
-        },
-        fail: () => {}
-      })
     } catch (e) {}
   },
 
