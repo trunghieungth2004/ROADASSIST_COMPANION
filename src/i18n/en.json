@@ -14,6 +14,8 @@
     "back": "Back",
     "arrived": "Arrived",
     "rerouting": "Rerouting…",
+    "reroutingHint": "Recalculating route — keep going",
+    "rerouteFailed": "Couldn't reroute — check phone",
     "hazard": "Hazard",
     "eta": "ETA",
     "remaining": "Remaining",

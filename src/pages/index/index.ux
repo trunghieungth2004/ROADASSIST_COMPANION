@@ -17,16 +17,23 @@
     </div>
 
     <div class="card" if="{{ !arrived }}" onclick="openDetail">
-      <text class="heading" if="{{ headingText }}">{{ headingText }}</text>
-      <image class="arrow" src="{{ arrowSrc }}" />
-      <text class="street">{{ street || $t('nav.waiting') }}</text>
-      <text class="dist" if="{{ !nowMode }}">{{ distText }}</text>
-      <text class="now" if="{{ nowMode }}">{{ $t('nav.now') }}</text>
-      <text class="mode" if="{{ rerouting }}">{{ $t('nav.rerouting') }}</text>
-      <div class="hazard" if="{{ hazardText }}">
-        <image class="hazardIcon" src="/common/icons/warning.png" />
-        <text class="hazardText">{{ hazardText }}</text>
+      <div class="cardBody" if="{{ !rerouting }}">
+        <text class="heading" if="{{ headingText }}">{{ headingText }}</text>
+        <image class="arrow" src="{{ arrowSrc }}" />
+        <text class="street">{{ street || $t('nav.waiting') }}</text>
+        <text class="dist" if="{{ !nowMode }}">{{ distText }}</text>
+        <text class="now" if="{{ nowMode }}">{{ $t('nav.now') }}</text>
+        <div class="hazard" if="{{ hazardText }}">
+          <image class="hazardIcon" src="/common/icons/warning.png" />
+          <text class="hazardText">{{ hazardText }}</text>
+        </div>
       </div>
+      <div class="rerouteState" if="{{ rerouting }}">
+        <div class="rerouteDot"></div>
+        <text class="rerouteTitle">{{ $t('nav.rerouting') }}</text>
+        <text class="rerouteHint">{{ $t('nav.reroutingHint') }}</text>
+      </div>
+      <text class="routeError" if="{{ rerouteError }}">{{ rerouteError }}</text>
     </div>
 
     <div class="card" if="{{ arrived }}">
@@ -34,7 +41,7 @@
       <text class="street">{{ $t('nav.arrived') }}</text>
     </div>
 
-    <div class="next" if="{{ nextKind && !arrived && !dockVisible }}">
+    <div class="next" if="{{ nextKind && !arrived && !dockVisible && !rerouting }}">
       <text class="nextLabel">{{ $t('nav.then') }}</text>
       <image class="nextIcon" src="{{ nextArrowSrc }}" />
       <text class="nextText">{{ nextStreet || nextLabelText }} · {{ $t('nav.in') }} {{ nextDistText }}</text>
@@ -103,6 +110,13 @@
     position: relative;
     overflow: hidden;
   }
+  .cardBody {
+    width: 100%;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
   .heading {
     position: absolute;
     top: 14px;
@@ -135,11 +149,6 @@
     font-weight: bold;
     margin-top: 2px;
   }
-  .mode {
-    color: #ffb86b;
-    font-size: 23px;
-    margin-top: 4px;
-  }
   .hazard {
     flex-direction: row;
     align-items: center;
@@ -153,6 +162,51 @@
     font-size: 21px;
     max-lines: 1;
     text-overflow: ellipsis;
+  }
+
+  .rerouteState {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+  .rerouteDot {
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    background-color: #ffb86b;
+    margin-bottom: 12px;
+    animation-name: reroutePulse;
+    animation-duration: 1200ms;
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+  }
+  @keyframes reroutePulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.2; }
+    100% { opacity: 1; }
+  }
+  .rerouteTitle { color: #ffb86b; font-size: 30px; font-weight: bold; }
+  .rerouteHint {
+    color: #d5deea;
+    font-size: 20px;
+    margin-top: 6px;
+    text-align: center;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .routeError {
+    position: absolute;
+    left: 20px;
+    right: 20px;
+    bottom: 12px;
+    color: #ffb38a;
+    font-size: 20px;
+    text-align: center;
   }
 
   .next {
@@ -219,6 +273,7 @@ export default {
     etaSec: null,
     speedKmh: null,
     rerouting: false,
+    rerouteError: "",
     arrived: false,
     hazardText: "",
     hazardId: "",
@@ -479,6 +534,7 @@ export default {
       this.hazardId = ""
       this.headingText = ""
       this.rerouting = false
+      this.rerouteError = ""
       this.arrived = false
       this.snapKey = ""
       this.navSnapKey = ""
@@ -518,6 +574,10 @@ export default {
     if (msg.etaSec !== undefined) this.etaSec = msg.etaSec === null ? null : Number(msg.etaSec)
     if (msg.speedKmh !== undefined) this.speedKmh = Number(msg.speedKmh)
     if (msg.rerouting !== undefined) this.rerouting = !!msg.rerouting
+    if (msg.rerouting) this.rerouteError = ""
+    if (msg.rerouteFailed !== undefined) {
+      this.rerouteError = msg.rerouteFailed ? this.$t("nav.rerouteFailed") : ""
+    }
     if (msg.arrived !== undefined) this.arrived = !!msg.arrived
     if (msg.muted !== undefined) {
       this.muted = !!msg.muted

@@ -14,6 +14,8 @@
     "back": "Quay lại",
     "arrived": "Đã đến",
     "rerouting": "Đang tính lại…",
+    "reroutingHint": "Đang tính lại tuyến — tiếp tục đi",
+    "rerouteFailed": "Không thể tính lại — kiểm tra điện thoại",
     "hazard": "Cảnh báo",
     "eta": "Dự kiến",
     "remaining": "Còn lại",
