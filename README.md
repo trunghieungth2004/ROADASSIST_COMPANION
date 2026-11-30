@@ -148,6 +148,58 @@ If `sign/release` is absent, the workflow can derive it from
 `ANDROID_KEYSTORE_BASE64`, `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
 `ANDROID_KEY_PASSWORD` instead.
 
+## Combined release with `_MOBILE`
+
+The `_MOBILE` release workflow builds the Android APK and this watch RPK
+together. The `build-watch-rpk` job checks out this public repository, derives
+`sign/release` from the same release keystore used for the APK, builds the RPK,
+and verifies that the APK and RPK certificates match.
+
+This means the companion repository does **not** need the release keystore
+passwords or `sign/release` PEMs. The release signing material stays in the
+`_MOBILE` repository secrets.
+
+- Tag `v0.5.1` on `_MOBILE` -> signed APK + signed companion RPK attached to
+  the `_MOBILE` GitHub Release.
+- Manual `Release` dispatch -> `roadassist-<ref>.apk` and
+  `roadassist-companion-<ref>.rpk` artifacts.
+
+The companion's own `Release` workflow remains available for standalone builds
+only if the keystore secrets are added here.
+
+## Debugging
+
+The watch sends small `{type:"log"}` messages over interconnect. The phone
+prints them as `[Watch]` lines; watch bridge and snapshot logs use
+`[WatchBridge]` and `[WatchSnapshot]`.
+
+- Watch logs: interconnect state, nav seq/kind/snapKey, snapshot
+  request/receive/write size, control actions, dock state.
+- Phone logs: permission, node, launch, send/receive, command actions,
+  snapshot capture size/duration.
+- Phone logcat:
+  ```bash
+  adb logcat | grep -E 'WatchBridge|WatchSnapshot|\[Watch\]'
+  ```
+- The `DEBUG` flag in `src/pages/index/index.ux` and
+  `src/screens/navigation/useWatchBridge.ts` controls the verbose logging.
+
+## AstroBox CLI deployment
+
+AstroBox 2.2.6 is required for the Local API v2 CLI. The AUR package may still
+be 2.2.5; use the official 2.2.6 package from `abox.run`.
+
+Enable **Settings -> Local API -> Allow local API control AstroBox**, then:
+
+```bash
+npx --yes astrobox-cli status
+npx --yes astrobox-cli install ./dist/com.roadassist.mobile.release.<version>.rpk --wait
+```
+
+The first authenticated command creates an Ed25519 client identity and prints a
+pairing request; approve it in AstroBox. The CLI avoids the desktop file picker,
+which can crash under CEF/Wayland.
+
 ## Phone bridge
 
 The bridge lives in `_MOBILE/modules/watch-bridge`:
