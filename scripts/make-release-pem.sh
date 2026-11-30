@@ -24,7 +24,6 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 
 keytool -importkeystore \
   -srckeystore "$KEYSTORE" \
-  -srcstoretype PKCS12 \
   -srcstorepass "$ANDROID_STORE_PASSWORD" \
   -srcalias "$ALIAS" \
   -destkeystore "$TMP_DIR/release.p12" \

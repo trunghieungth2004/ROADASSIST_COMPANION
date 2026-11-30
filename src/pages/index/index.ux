@@ -187,6 +187,8 @@ import router from "@system.router"
 import file from "@system.file"
 import { arrowFor, labelKeyFor, parsePayload, distanceText, durationText, decodeBase64, snapshotFile, storageValue } from "../../common/protocol.js"
 
+const DEBUG = true
+
 export default {
   private: {
     connected: false,
@@ -226,7 +228,9 @@ export default {
     dockVisible: false,
     endArmed: false,
     dockTimer: null,
-    clockTimer: null
+    clockTimer: null,
+    lastLogSeq: -1,
+    lastLogAt: 0
   },
 
   onReady() {
@@ -247,6 +251,7 @@ export default {
   },
 
   onDestroy() {
+    this.log("destroy")
     if (this.clockTimer) clearInterval(this.clockTimer)
     this.closeDock()
     try {
@@ -261,6 +266,7 @@ export default {
   },
 
   onBackPress() {
+    this.log("back", { dock: this.dockVisible })
     this.toggleDock()
     return true
   },
@@ -280,12 +286,15 @@ export default {
     this.endIcon = "/common/icons/close.png"
     this.resetDockTimer()
     this.vibrate("short")
+    this.log("dock-open")
   },
 
   closeDock() {
+    const wasVisible = this.dockVisible
     this.dockVisible = false
     this.endArmed = false
     this.endIcon = "/common/icons/close.png"
+    if (wasVisible) this.log("dock-close")
     if (this.dockTimer) {
       clearTimeout(this.dockTimer)
       this.dockTimer = null
@@ -303,6 +312,7 @@ export default {
   },
 
   actRepeat() {
+    this.log("cmd", { action: "repeat" })
     this.send("repeat")
     this.vibrate("short")
     this.closeDock()
@@ -311,6 +321,7 @@ export default {
   actMute() {
     this.muted = !this.muted
     this.muteIcon = this.muted ? "/common/icons/volume_up.png" : "/common/icons/volume_off.png"
+    this.log("cmd", { action: this.muted ? "mute" : "unmute" })
     this.send(this.muted ? "mute" : "unmute")
     this.vibrate("short")
     this.closeDock()
@@ -322,11 +333,28 @@ export default {
       this.endIcon = "/common/icons/check.png"
       this.resetDockTimer()
       this.vibrate("long")
+      this.log("end-arm")
       return
     }
+    this.log("cmd", { action: "end" })
     this.send("end")
     this.endIcon = "/common/icons/close.png"
     this.closeDock()
+  },
+
+  log(event, detail) {
+    if (!DEBUG) return
+    try {
+      const info = detail || {}
+      console.info("[RoadAssist] " + event + " " + JSON.stringify(info))
+      if (this.connected && this.conn) {
+        this.conn.send({
+          data: { v: 1, type: "log", event, detail: info },
+          success: () => {},
+          fail: () => {}
+        })
+      }
+    } catch (e) {}
   },
 
   connect() {
@@ -334,12 +362,15 @@ export default {
       this.conn = interconnect.instance()
       this.conn.onopen = () => {
         this.connected = true
+        this.log("conn-open")
       }
       this.conn.onclose = () => {
         this.connected = false
+        this.log("conn-close")
       }
-      this.conn.onerror = () => {
+      this.conn.onerror = (err) => {
         this.connected = false
+        this.log("conn-error", { error: String(err) })
       }
       this.conn.onmessage = (res) => {
         const msg = parsePayload(res)
@@ -348,12 +379,16 @@ export default {
       this.conn.getReadyState({
         success: (data) => {
           this.connected = data.status === 1
+          this.log("conn-state", { status: data.status })
         },
-        fail: () => {
+        fail: (data, code) => {
           this.connected = false
+          this.log("conn-state-fail", { code, error: String(data) })
         }
       })
-    } catch (e) {}
+    } catch (e) {
+      this.log("conn-unavailable", { error: String(e) })
+    }
   },
 
   restore() {
@@ -394,6 +429,7 @@ export default {
               success: () => {
                 this.snapKey = meta.key
                 this.snapFile = meta.uri
+                this.log("snap-restore", { key: meta.key })
               },
               fail: () => {}
             })
@@ -420,11 +456,17 @@ export default {
 
     if (msg.type === "hazard") {
       this.hazardText = this.hazardLabel(msg)
+      this.log("hazard", { type: msg.hazardType, meters: msg.distanceMeters })
       if (!silent) this.vibrate("short")
       return
     }
 
     if (msg.type !== "nav") return
+
+    const prevKind = this.kind
+    const prevSnap = this.navSnapKey
+    const prevHazard = this.hazardId
+    const prevArrived = this.arrived
 
     if (msg.kind) this.kind = msg.kind
     if (msg.street !== undefined) this.street = msg.street || ""
@@ -469,6 +511,18 @@ export default {
       this.vibrateFor(this.toGo)
       this.persist(msg)
     }
+    const seq = Number(msg.seq) || 0
+    const changed = this.kind !== prevKind || this.navSnapKey !== prevSnap || this.hazardId !== prevHazard || this.arrived !== prevArrived
+    if (seq % 30 === 0 || changed) {
+      this.log("nav", {
+        seq,
+        kind: this.kind,
+        toGo: this.toGo,
+        snapKey: this.navSnapKey,
+        hazard: this.hazardId,
+        arrived: this.arrived
+      })
+    }
     this.lastPayload = msg
   },
 
@@ -483,6 +537,7 @@ export default {
     if (this.snapPendingKey === key || now - this.lastSnapRequest < 4000) return
     this.snapPendingKey = key
     this.lastSnapRequest = now
+    this.log("snap-request", { key })
     this.send("snap", key)
   },
 
@@ -492,6 +547,7 @@ export default {
     const bytes = decodeBase64(msg.data)
     if (bytes.length < 100) return
     const uri = snapshotFile(key)
+    this.log("snap-recv", { key, bytes: bytes.length })
     try {
       file.writeArrayBuffer({
         uri,
@@ -501,6 +557,7 @@ export default {
           this.snapKey = key
           this.snapPendingKey = ""
           this.snapFile = uri
+          this.log("snap-write", { key, bytes: bytes.length })
           try {
             storage.set({ key: "lastSnap", value: JSON.stringify({ key, uri }) })
           } catch (e) {}
@@ -508,9 +565,12 @@ export default {
         },
         fail: () => {
           this.snapPendingKey = ""
+          this.log("snap-write-fail", { key })
         }
       })
-    } catch (e) {}
+    } catch (e) {
+      this.log("snap-error", { key, error: String(e) })
+    }
   },
 
   removeFile(uri) {
@@ -563,6 +623,7 @@ export default {
   },
 
   openDetail() {
+    this.log("detail-open")
     this.closeDock()
     try {
       router.push({ uri: "/pages/detail/detail" })
